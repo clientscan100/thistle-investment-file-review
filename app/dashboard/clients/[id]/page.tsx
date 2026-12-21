@@ -3,10 +3,10 @@ import { notFound } from 'next/navigation'
 import { z } from 'zod'
 import { ChevronLeft } from 'lucide-react'
 import { PageHeader } from '@/components/app/page-header'
+import { CaseFormDialog } from '@/components/cases/case-form-dialog'
+import { CasesList } from '@/components/cases/cases-list'
 import { ClientFormDialog } from '@/components/clients/client-form-dialog'
 import { DeleteClientButton } from '@/components/clients/delete-client-button'
-import { DocumentsList } from '@/components/documents/documents-list'
-import { DocumentUploader } from '@/components/documents/document-uploader'
 import { isManager, requireMember } from '@/lib/auth/session'
 import { formatDate } from '@/lib/format'
 
@@ -31,7 +31,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   if (!z.string().uuid().safeParse(id).success) notFound()
   const { supabase, membership } = await requireMember()
 
-  const [{ data: client }, { data: documents }] = await Promise.all([
+  const [{ data: client }, { data: cases }, { data: docs }] = await Promise.all([
     supabase
       .from('clients')
       .select(
@@ -40,12 +40,16 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       .eq('id', id)
       .maybeSingle(),
     supabase
-      .from('client_documents')
-      .select('id, name, mime_type, size_bytes, extraction_status, extraction_error, data_points, created_at')
+      .from('cases')
+      .select('id, case_ref, project_ref, created_at')
       .eq('client_id', id)
       .order('created_at', { ascending: false }),
+    supabase.from('client_documents').select('case_id').eq('client_id', id),
   ])
   if (!client) notFound()
+
+  const counts = new Map<string, number>()
+  for (const d of docs ?? []) counts.set(d.case_id, (counts.get(d.case_id) ?? 0) + 1)
 
   const details: { label: string; value: React.ReactNode }[] = [
     { label: 'Client reference number', value: client.reference },
@@ -97,27 +101,24 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           ) : null}
         </section>
 
-        <section aria-labelledby="documents-heading" className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h2 id="documents-heading" className="font-serif text-lg font-semibold text-brand">
-              Documents
-            </h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Upload fact finds, suitability letters, statements and illustrations. Each one is read by Claude for key data points that you can then check and correct.
-            </p>
+        <section aria-labelledby="cases-heading" className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 id="cases-heading" className="font-serif text-lg font-semibold text-brand">
+                Cases
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">Open a case to upload and read its documents.</p>
+            </div>
+            <CaseFormDialog mode="create" clientId={client.id} />
           </div>
-          <DocumentUploader clientId={client.id} companyId={membership.companyId} />
-          <DocumentsList
+          <CasesList
             clientId={client.id}
-            documents={(documents ?? []).map((d) => ({
-              id: d.id,
-              name: d.name,
-              mimeType: d.mime_type,
-              sizeBytes: d.size_bytes,
-              status: d.extraction_status as 'pending' | 'running' | 'done' | 'failed',
-              error: d.extraction_error,
-              foundCount: Object.values((d.data_points ?? {}) as Record<string, { value: string | null }>).filter((p) => p?.value).length,
-              createdAt: d.created_at,
+            cases={(cases ?? []).map((c) => ({
+              id: c.id,
+              caseRef: c.case_ref,
+              projectRef: c.project_ref,
+              documentCount: counts.get(c.id) ?? 0,
+              createdAt: c.created_at,
             }))}
           />
         </section>

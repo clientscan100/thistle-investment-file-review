@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getMembership, getRequestUser } from '@/lib/auth/session'
-import { extractDataPoints, UserFacingError, type StoredDataPoints } from '@/lib/documents/extract'
+import { extractContent, UserFacingError } from '@/lib/documents/extract'
 import { createServiceClient } from '@/lib/supabase/server'
 
 export const maxDuration = 300
@@ -19,7 +19,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   // Read through the user's own client so RLS confirms the document is in their firm.
   const { data: doc } = await supabase
     .from('client_documents')
-    .select('id, company_id, storage_path, mime_type, extraction_status, created_at, extracted_at, data_points')
+    .select('id, company_id, storage_path, mime_type')
     .eq('id', id)
     .maybeSingle()
   if (!doc || doc.company_id !== membership.companyId) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -38,25 +38,20 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (!claimed?.length) return NextResponse.json({ error: 'Already reading this document' }, { status: 409 })
 
   try {
-    const [{ data: file, error: downloadError }, { data: defs, error: defsError }] = await Promise.all([
-      service.storage.from('client-documents').download(doc.storage_path),
-      service.from('data_point_definitions').select('key, label, category, description').order('sort_order'),
-    ])
+    const { data: file, error: downloadError } = await service.storage.from('client-documents').download(doc.storage_path)
     if (downloadError || !file) throw new UserFacingError('The uploaded file could not be found. Please upload it again.')
-    if (defsError || !defs?.length) throw new Error('No data point definitions')
 
-    const extracted = await extractDataPoints(new Uint8Array(await file.arrayBuffer()), doc.mime_type, defs)
-
-    // Keep any values a person has already corrected.
-    const previous = (doc.data_points ?? {}) as StoredDataPoints
-    const merged: StoredDataPoints = { ...extracted }
-    for (const [key, point] of Object.entries(previous)) {
-      if (point?.edited) merged[key] = point
-    }
+    const content = await extractContent(new Uint8Array(await file.arrayBuffer()), doc.mime_type)
 
     await service
       .from('client_documents')
-      .update({ extraction_status: 'done', data_points: merged, extracted_at: new Date().toISOString(), extraction_error: null })
+      .update({
+        extraction_status: 'done',
+        content_markdown: content.markdown,
+        content_truncated: content.truncated,
+        extracted_at: new Date().toISOString(),
+        extraction_error: null,
+      })
       .eq('id', id)
 
     return NextResponse.json({ ok: true })

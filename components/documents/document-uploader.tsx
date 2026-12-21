@@ -14,7 +14,7 @@ function safeFileName(name: string) {
   return name.normalize('NFKD').replace(/[^\w.-]+/g, '_').slice(-120) || 'document'
 }
 
-export function DocumentUploader({ clientId, companyId }: { clientId: string; companyId: string }) {
+export function DocumentUploader({ clientId, caseId, companyId }: { clientId: string; caseId: string; companyId: string }) {
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -32,7 +32,7 @@ export function DocumentUploader({ clientId, companyId }: { clientId: string; co
 
     setUploading(file.name)
     const supabase = createClient()
-    const path = `${companyId}/${clientId}/${crypto.randomUUID()}-${safeFileName(file.name)}`
+    const path = `${companyId}/${clientId}/${caseId}/${crypto.randomUUID()}-${safeFileName(file.name)}`
     const { error: uploadError } = await supabase.storage
       .from('client-documents')
       .upload(path, file, { contentType: file.type, upsert: false })
@@ -43,6 +43,7 @@ export function DocumentUploader({ clientId, companyId }: { clientId: string; co
 
     const result = await recordUploadedDocument({
       clientId,
+      caseId,
       name: file.name.slice(0, 255),
       storagePath: path,
       mimeType: file.type as never,
@@ -54,7 +55,7 @@ export function DocumentUploader({ clientId, companyId }: { clientId: string; co
     }
     router.refresh()
 
-    // Fire the read; the list polls for the result.
+    // Fire the read; the list polls for the result. Reading a long document can take a few minutes.
     void fetch(`/api/documents/${result.data!.id}/extract`, { method: 'POST' }).then(() => router.refresh())
   }
 

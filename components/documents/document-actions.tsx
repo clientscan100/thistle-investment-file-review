@@ -20,7 +20,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { deleteDocument, getDocumentUrl } from '@/app/actions/documents'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 
-export function DocumentActions({ documentId, clientId, status }: { documentId: string; clientId: string; status: ExtractionStatus }) {
+export function DocumentActions({ documentId, clientId, caseId, status }: { documentId: string; clientId: string; caseId: string; status: ExtractionStatus }) {
   const router = useRouter()
   const [opening, startOpen] = useTransition()
   const [rereading, startReread] = useTransition()
@@ -59,7 +59,7 @@ export function DocumentActions({ documentId, clientId, status }: { documentId: 
             if (!res.ok) {
               const body = (await res.json().catch(() => ({}))) as { error?: string }
               toast.error(body.error ?? 'Could not read the document.')
-            } else toast.success('Document read again. Your corrections were kept.')
+            } else toast.success('Document read again.')
             router.refresh()
           })
         }
@@ -77,7 +77,7 @@ export function DocumentActions({ documentId, clientId, status }: { documentId: 
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this document?</AlertDialogTitle>
-            <AlertDialogDescription>The file and its extracted data points will be permanently removed.</AlertDialogDescription>
+            <AlertDialogDescription>The file and its extracted content will be permanently removed.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -90,7 +90,7 @@ export function DocumentActions({ documentId, clientId, status }: { documentId: 
                   const result = await deleteDocument(documentId)
                   if (!result.ok) return void toast.error(result.error)
                   toast.success('Document deleted')
-                  router.replace(`/dashboard/clients/${clientId}`)
+                  router.replace(`/dashboard/clients/${clientId}/cases/${caseId}`)
                 })
               }}
             >

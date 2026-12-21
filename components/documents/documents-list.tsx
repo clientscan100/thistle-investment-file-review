@@ -15,15 +15,16 @@ export type DocumentRow = {
   sizeBytes: number
   status: ExtractionStatus
   error: string | null
-  foundCount: number
+  characterCount: number
+  truncated: boolean
   createdAt: string
 }
 
-export function DocumentsList({ clientId, documents }: { clientId: string; documents: DocumentRow[] }) {
+export function DocumentsList({ clientId, caseId, documents }: { clientId: string; caseId: string; documents: DocumentRow[] }) {
   const router = useRouter()
   const inProgress = documents.some((d) => d.status === 'pending' || d.status === 'running')
 
-  // While Claude is reading, re-fetch the server-rendered list every few seconds.
+  // While a document is being read, re-fetch the server-rendered list every few seconds.
   useEffect(() => {
     if (!inProgress) return
     const t = setInterval(() => router.refresh(), 4000)
@@ -39,7 +40,7 @@ export function DocumentsList({ clientId, documents }: { clientId: string; docum
       {documents.map((d) => (
         <li key={d.id}>
           <Link
-            href={`/dashboard/clients/${clientId}/documents/${d.id}`}
+            href={`/dashboard/clients/${clientId}/cases/${caseId}/documents/${d.id}`}
             className="flex items-center gap-4 px-4 py-3 hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-brand-muted text-brand">
@@ -53,7 +54,11 @@ export function DocumentsList({ clientId, documents }: { clientId: string; docum
             </span>
             <span className="flex shrink-0 flex-col items-end gap-1">
               <ExtractionStatusBadge status={d.status} />
-              {d.status === 'done' ? <span className="text-xs text-muted-foreground">{d.foundCount} found</span> : null}
+              {d.status === 'done' ? (
+                <span className="text-xs text-muted-foreground">
+                  {d.characterCount.toLocaleString('en-GB')} characters{d.truncated ? ' · cut short' : ''}
+                </span>
+              ) : null}
             </span>
           </Link>
         </li>
