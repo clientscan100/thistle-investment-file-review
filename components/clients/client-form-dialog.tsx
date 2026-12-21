@@ -61,7 +61,9 @@ export function ClientFormDialog({ mode, initial }: { mode: 'create' | 'edit'; i
         const result = await createClientRecord(input)
         if (!result.ok) return setError(result.error)
         setOpen(false)
-        router.push(`/dashboard/clients/${result.data!.id}`)
+        toast.success('Client added')
+        router.push('/dashboard')
+        router.refresh()
       } else {
         const result = await updateClientRecord(initial!.id, input)
         if (!result.ok) return setError(result.error)
