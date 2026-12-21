@@ -1,7 +1,6 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { z } from 'zod'
-import { ChevronLeft } from 'lucide-react'
+import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
 import { CaseFormDialog } from '@/components/cases/case-form-dialog'
 import { DeleteCaseButton } from '@/components/cases/delete-case-button'
@@ -16,31 +15,35 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   if (!z.string().uuid().safeParse(id).success || !z.string().uuid().safeParse(caseId).success) notFound()
   const { supabase, membership } = await requireMember()
 
-  const [{ data: kase }, { data: client }, { data: documents }] = await Promise.all([
-    supabase.from('cases').select('id, case_ref, project_ref').eq('id', caseId).eq('client_id', id).maybeSingle(),
+  const [{ data: kase }, { data: client }, { data: projects }, { data: documents }] = await Promise.all([
+    supabase.from('cases').select('id, case_ref, project_id').eq('id', caseId).eq('client_id', id).maybeSingle(),
     supabase.from('clients').select('legal_entity_name').eq('id', id).maybeSingle(),
+    supabase.from('projects').select('id, project_ref').eq('client_id', id).order('project_ref'),
     supabase
       .from('client_documents')
-      .select('id, name, mime_type, size_bytes, extraction_status, extraction_error, content_markdown, content_truncated, created_at')
+      .select('id, name, mime_type, size_bytes, extraction_status, extraction_error, content_markdown, content_truncated, created_at, overall_confidence, gap_count')
       .eq('case_id', caseId)
       .order('created_at', { ascending: false }),
   ])
   if (!kase || !client) notFound()
+  const project = projects?.find((p) => p.id === kase.project_id)
 
   return (
     <>
       <PageHeader
         eyebrow={
-          <Link href={`/dashboard/clients/${id}`} className="inline-flex items-center gap-1 hover:text-foreground">
-            <ChevronLeft className="size-4" aria-hidden="true" />
-            {client.legal_entity_name}
-          </Link>
+          <Breadcrumbs
+            items={[
+              { label: 'Clients', href: '/dashboard' },
+              { label: client.legal_entity_name, href: `/dashboard/clients/${id}` },
+              ...(project ? [{ label: project.project_ref, href: `/dashboard/clients/${id}` }] : []),
+            ]}
+          />
         }
         title={`Case ${kase.case_ref}`}
-        description={kase.project_ref ? `Project: ${kase.project_ref}` : undefined}
         actions={
           <>
-            <CaseFormDialog mode="edit" clientId={id} initial={kase} />
+            <CaseFormDialog mode="edit" clientId={id} projects={projects ?? []} initial={kase} />
             {isManager(membership.role) ? <DeleteCaseButton id={kase.id} caseRef={kase.case_ref} /> : null}
           </>
         }
@@ -68,6 +71,8 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
               error: d.extraction_error,
               characterCount: d.content_markdown?.length ?? 0,
               truncated: d.content_truncated,
+              confidence: d.overall_confidence,
+              gapCount: d.gap_count,
               createdAt: d.created_at,
             }))}
           />

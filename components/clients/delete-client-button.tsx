@@ -34,7 +34,7 @@ export function DeleteClientButton({ id, name }: { id: string; name: string }) {
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This permanently deletes the client record, every uploaded document and all extracted data points. This cannot be undone.
+            This permanently deletes the client record, its projects and cases, every uploaded document and all extracted content. This cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -58,16 +58,16 @@ export async function recordUploadedDocument(input: z.input<typeof RecordSchema>
   return { ok: true, data: { id: data.id } }
 }
 
-export async function getDocumentUrl(id: string): Promise<ActionResult<{ url: string }>> {
+export async function getDocumentUrl(id: string): Promise<ActionResult<{ url: string; name: string; mimeType: string }>> {
   if (!z.string().uuid().safeParse(id).success) return { ok: false, error: 'Document not found.' }
   const c = await ctx()
   if (!c) return { ok: false, error: 'Please sign in again.' }
 
-  const { data: doc } = await c.supabase.from('client_documents').select('storage_path').eq('id', id).maybeSingle()
+  const { data: doc } = await c.supabase.from('client_documents').select('storage_path, name, mime_type').eq('id', id).maybeSingle()
   if (!doc) return { ok: false, error: 'Document not found.' }
   const { data, error } = await c.supabase.storage.from('client-documents').createSignedUrl(doc.storage_path, 300)
   if (error || !data) return { ok: false, error: 'Could not open the document.' }
-  return { ok: true, data: { url: data.signedUrl } }
+  return { ok: true, data: { url: data.signedUrl, name: doc.name, mimeType: doc.mime_type } }
 }
 
 export async function deleteDocument(id: string): Promise<ActionResult> {

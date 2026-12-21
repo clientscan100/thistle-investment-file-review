@@ -3,33 +3,18 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
-const TABS = [
-  { value: 'profile', label: 'Profile' },
-  { value: 'company', label: 'Company' },
-  { value: 'security', label: 'Security' },
-] as const
+export type SettingsTab = { value: string; label: string; content: React.ReactNode }
 
-type TabValue = (typeof TABS)[number]['value']
-
-export function SettingsTabs({
-  profile,
-  company,
-  security,
-}: {
-  profile: React.ReactNode
-  company: React.ReactNode
-  security: React.ReactNode
-}) {
+export function SettingsTabs({ label, tabs }: { label: string; tabs: SettingsTab[] }) {
   const router = useRouter()
   const pathname = usePathname()
-  const searchParams = useSearchParams()
-  const requested = searchParams.get('tab')
-  const current: TabValue = TABS.some((t) => t.value === requested) ? (requested as TabValue) : 'profile'
+  const requested = useSearchParams().get('tab')
+  const current = tabs.find((t) => t.value === requested)?.value ?? tabs[0].value
 
   return (
     <Tabs value={current} onValueChange={(value) => router.replace(`${pathname}?tab=${value}`, { scroll: false })} className="gap-6">
-      <TabsList variant="line" aria-label="Settings sections" className="w-full justify-start gap-6 rounded-none border-b border-border p-0 group-data-[orientation=horizontal]/tabs:h-auto">
-        {TABS.map((tab) => (
+      <TabsList variant="line" aria-label={label} className="w-full justify-start gap-6 rounded-none border-b border-border p-0 group-data-[orientation=horizontal]/tabs:h-auto">
+        {tabs.map((tab) => (
           <TabsTrigger
             key={tab.value}
             value={tab.value}
@@ -39,15 +24,11 @@ export function SettingsTabs({
           </TabsTrigger>
         ))}
       </TabsList>
-      <TabsContent value="profile" className="flex flex-col gap-6">
-        {profile}
-      </TabsContent>
-      <TabsContent value="company" className="flex flex-col gap-6">
-        {company}
-      </TabsContent>
-      <TabsContent value="security" className="flex flex-col gap-6">
-        {security}
-      </TabsContent>
+      {tabs.map((tab) => (
+        <TabsContent key={tab.value} value={tab.value} className="flex flex-col gap-6">
+          {tab.content}
+        </TabsContent>
+      ))}
     </Tabs>
   )
 }
