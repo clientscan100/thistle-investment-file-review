@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { FolderKanban, FolderOpen, Building2 } from 'lucide-react'
 import { SearchForm } from '@/components/app/search-form'
+import { ClickableRow } from '@/components/app/clickable-row'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { formatDate } from '@/lib/format'
 
@@ -54,7 +55,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
             </thead>
             <tbody className="divide-y divide-border">
               {clients.map((c) => (
-                <tr key={c.id} className="hover:bg-accent/60">
+                <ClickableRow key={c.id} href={`/dashboard/clients/${c.id}`}>
                   <td className="px-4 py-3">
                     <Link href={`/dashboard/clients/${c.id}`} className="flex flex-col font-medium text-brand hover:underline">
                       {c.name}
@@ -78,7 +79,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
                     </span>
                   </td>
                   <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">{formatDate(c.updatedAt)}</td>
-                </tr>
+                </ClickableRow>
               ))}
             </tbody>
           </table>
