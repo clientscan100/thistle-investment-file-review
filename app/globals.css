@@ -1,0 +1,476 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Supplies the `prose` classes used by the insight articles and the legal
+   pages. Tailwind v4 has no tailwind.config.js, so plugins are registered here
+   with @plugin rather than in a `plugins: []` array.
+
+   Until this line existed the plugin was not installed at all, so every
+   `prose`, `prose-slate` and `prose-lg` class compiled to nothing: article
+   headings rendered at the inherited 13px — identical to body copy — and lists
+   lost their markers.
+
+   Note the /docs pages do NOT depend on this. They define their own `.prose`
+   rules in app/docs/docs.module.css, which CSS-module hashing keeps scoped and
+   entirely unaffected by the plugin. */
+@plugin '@tailwindcss/typography';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Professional core tokens */
+  /* App surface — a near-white with a faint plum cast. */
+  --background: #faf8fb;
+  --foreground: #300338;
+  --card: oklch(1 0 0);
+  --card-foreground: #300338;
+  --popover: oklch(1 0 0);
+  --popover-foreground: #300338;
+
+  /* ------------------------------------------------------------------
+     Brand palette — five colours, stated once.
+
+     Declared as hex so they match the logo file exactly.
+
+       --primary   #8a2399  deep magenta — buttons, links, focus rings
+       --brand     #300338  plum — headings, sidebar, dark surfaces
+       --success   #059669  green — completed / positive states
+       + neutrals (card white, #faf8fb surface, borders)
+       + --destructive
+     ------------------------------------------------------------------ */
+  /* FileTrace palette, taken from the Thistle Consulting logo: plum #300338
+     (wordmark) and magenta #b438c8 (mark). The magenta itself is only ~4:1
+     against white, so buttons and links use a deeper shade that passes AA;
+     the logo magenta is kept for the sidebar rail where it sits on plum. */
+  --primary: #8a2399;
+  --primary-foreground: oklch(1 0 0);
+  --brand: #300338;
+  --brand-foreground: oklch(1 0 0);
+  --brand-muted: #f6eef8;
+  --success: #059669;
+  --success-foreground: oklch(1 0 0);
+  --success-muted: #d1fae5;
+
+  /* Neutrals deliberately keep their original values. `border-border/60` is
+     used ~77 times and `bg-muted` ~133 times; lightening the base tokens
+     would make every one of those surfaces and hairlines vanish. */
+  --secondary: oklch(0.89 0.005 280);
+  --secondary-foreground: #300338;
+  --muted: oklch(0.86 0.005 280);
+  --muted-foreground: oklch(0.45 0.02 280);
+  /* --accent is the hover/highlight surface for menu and select items. It
+     used to hold a saturated blue with white text, which is not what any
+     shadcn primitive uses it for — dropdown rows lit up solid blue on
+     hover. It is now the subtle tint the primitives expect. */
+  --accent: #f5eef7;
+  --accent-foreground: #300338;
+  --destructive: oklch(0.6 0.2 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.84 0.004 280);
+  --input: oklch(0.94 0.003 280);
+  --ring: #8a2399;
+  --radius: 0.5rem;
+
+  /* Sidebar — now derived from --brand instead of holding an unrelated
+     near-black. These tokens were previously dead: the sidebar hardcoded its
+     own navy gradient and never referenced any of them. */
+  --sidebar: #300338;
+  --sidebar-foreground: oklch(0.98 0.002 280);
+  --sidebar-primary: #b438c8;
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(1 0 0 / 8%);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: #b438c8;
+  /* Raised surfaces inside the sidebar: the gradient's lower stop, the
+     capture popover, and the identity card. These were three separate
+     near-identical navies in sidebar.tsx (#1a3654, #12324f, #1e3a5c) —
+     drift too subtle to read as intentional, so they collapse to one. */
+  --sidebar-elevated: #4a1253;
+  /* Active-item rail. Deliberately lighter than --sidebar-primary, which
+     fails contrast against the navy at a 3px width. */
+  --sidebar-indicator: #d06ae0;
+}
+
+@theme inline {
+  /* Source Serif 4 (weights 400, 600) — headings, display text, eyebrows.
+     Professional, calm serif appropriate for regulated finance. */
+  --font-serif: var(--font-serif);
+  /* Inter (weights 400, 500, 600) — body copy, UI chrome, buttons, labels,
+     navigation, badges, captions. Crisp and legible on screen. */
+  --font-sans: var(--font-sans);
+
+  /* ------------------------------------------------------------------
+     Type ramp — declared in ABSOLUTE px, deliberately.
+
+     The root font-size is 13px (see the `html` rule below) to keep this
+     dense product's padding, gap and radius scale compact on a 1280–1440px
+     laptop. But Tailwind's default ramp is rem-based, so that compression
+     was also silently dividing every text size: `text-sm` landed at 11.4px
+     and `text-xs` at 9.75px, and those two utilities carry most of the body
+     copy and every table cell in the app.
+
+     Decoupling the ramp from the root fixes legibility without inflating
+     geometry: spacing still derives from 13px, text does not. 12px is the
+     hard floor. Steps at 2xl and above are set explicitly too, so the ramp
+     stays monotonic now that xl is 18px.
+     ------------------------------------------------------------------ */
+  --text-xs: 12px;
+  --text-xs--line-height: 1.5;
+  --text-sm: 13px;
+  --text-sm--line-height: 1.55;
+  --text-base: 14px;
+  --text-base--line-height: 1.6;
+  --text-lg: 16px;
+  --text-lg--line-height: 1.5;
+  --text-xl: 18px;
+  --text-xl--line-height: 1.45;
+  --text-2xl: 22px;
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 26px;
+  --text-3xl--line-height: 1.25;
+  --text-4xl: 30px;
+  --text-4xl--line-height: 1.2;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Brand utilities — enables bg-brand / text-brand / border-brand,
+     bg-success / text-success, and their -foreground and -muted pairs, so
+     components stop reaching for inline hex. */
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-muted: var(--brand-muted);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-muted: var(--success-muted);
+
+  /* Sidebar utilities — these tokens existed but were never exposed to
+     Tailwind, which is part of why the sidebar hardcoded its colours. */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-elevated: var(--sidebar-elevated);
+  --color-sidebar-indicator: var(--sidebar-indicator);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    /* 13px root (81% of the 16px browser default) — compresses every
+       rem-based SPACING utility (padding, margin, gap, radius) across the
+       app, which is what makes this data-dense product fit a 1280–1440px
+       laptop or an iPad at 100% zoom without per-component overrides.
+
+       It no longer compresses TEXT: the type ramp above is declared in
+       absolute px. Previously this value scaled both, which is how body copy
+       ended up at 11.4px.
+
+       Browser zoom and pinch-to-zoom still multiply this base, so
+       user-controlled scaling is preserved. */
+    font-size: 13px;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  h1, h2, h3, h4 {
+    @apply font-semibold;
+    font-family: var(--font-serif);
+    /* Slight tracking tightening for serif headlines. Applied uniformly
+       across all heading levels; the hero h1 gets an additional
+       -0.01em nudge via a specific selector below. */
+    letter-spacing: -0.005em;
+  }
+
+  /* Hero headline — the most prominent on the site. Gets a sharper
+     letterspace value (-0.01em total) to feel more premium and
+     connected, matching the original brief's design intent. */
+  h1 {
+    letter-spacing: -0.01em;
+  }
+
+  /* Serif is scoped to the page-level h1 inside application chrome.
+
+     The rule above puts Source Serif 4 on h1–h4 everywhere, which is right
+     for marketing and legal pages where every heading is editorial. Inside
+     the app, h2/h3/h4 are UI labels — "Documents requiring attention",
+     "Recent meetings" — rendered at 13px or smaller, where a serif reads as
+     a rendering fault rather than as polish. Those inherit the sans stack.
+
+     Applied via [data-surface="app"] on the dashboard/record/upload roots so
+     marketing typography is untouched. */
+  [data-surface='app'] :is(h2, h3, h4) {
+    font-family: var(--font-sans);
+    letter-spacing: 0;
+  }
+}
+
+@layer utilities {
+  /* ------------------------------------------------------------------
+     Prose sizing — absolute px, for the same reason the type ramp above is.
+
+     @tailwindcss/typography sets only the CONTAINER font-size in rem
+     (`prose` = 1rem, `prose-lg` = 1.125rem) and expresses every element
+     inside it in em (h2 = 1.5em, h3 = 1.25em, and all vertical rhythm).
+     With this project's 13px root, those rem values resolve to 13px and
+     14.6px rather than the intended 16px and 18px — the identical
+     compression the type ramp was decoupled from px to escape.
+
+     Because the inner values are em, restating just the container in px
+     rescales headings, paragraphs and spacing proportionally. Declared in
+     source order base-then-lg so `prose-lg` still wins when both classes are
+     present (equal specificity, later rule applies).
+     ------------------------------------------------------------------ */
+  .prose {
+    font-size: 16px;
+  }
+
+  .prose-lg {
+    font-size: 18px;
+  }
+
+  @keyframes fadeInUp {
+    0% {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes slideInLeft {
+    0% {
+      opacity: 0;
+      transform: translateX(-40px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes slideInRight {
+    0% {
+      opacity: 0;
+      transform: translateX(40px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes toastCountdown {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes scaleIn {
+    0% {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes float {
+    0%, 100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-16px);
+    }
+  }
+
+  @keyframes glow {
+    0%, 100% {
+      box-shadow: 0 0 20px rgba(59, 130, 246, 0.3), 0 0 40px rgba(59, 130, 246, 0.1);
+    }
+    50% {
+      box-shadow: 0 0 40px rgba(59, 130, 246, 0.5), 0 0 80px rgba(59, 130, 246, 0.2);
+    }
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% {
+      opacity: 0.5;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.2);
+    }
+  }
+
+  /* Hero waveform bar animation. The bars in the JSX each declare a
+     different `animation-duration` (0.8s + i * 0.08s) so they fall
+     out of phase with each other; this single keyframe just supplies
+     the up/down motion. CSS animations override the inline
+     `transform: scaleY(...)` baseline once they start, so the
+     numbers here are the *visible* scale range, not a multiplier.
+     0.35 → 1.0 keeps every bar visibly tall without ever collapsing
+     flat. */
+  @keyframes waveform-smooth {
+    0%, 100% {
+      transform: scaleY(0.35);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+  /* Brighter centre bar — pulses harder and faster (0.5s in the JSX)
+     so it reads as the focal point of the waveform. */
+  @keyframes waveform-center {
+    0%, 100% {
+      transform: scaleY(0.5);
+    }
+    50% {
+      transform: scaleY(1.1);
+    }
+  }
+
+  /* Slow, infrequent ping for the "assistant" FAB.
+     The ring expands & fades over the first ~30% of the cycle, then
+     stays invisible for the remaining ~70%. Starts at full opacity so
+     the halo is clearly visible expanding beyond the button bounds,
+     then fades out. Net effect: a noticeable "ripple" every 5s. */
+  @keyframes ping-slow {
+    0% {
+      transform: scale(1);
+      opacity: 0.75;
+    }
+    30%, 100% {
+      transform: scale(1.9);
+      opacity: 0;
+    }
+  }
+
+  /* 'both' fill mode applies the 'from' keyframe state during any
+     animation-delay period (backwards fill) AND holds the 'to' state
+     once the animation completes (forwards fill). Without this,
+     elements with a positive animation-delay sit at their un-animated
+     CSS state (opacity: 1, transform: none) during the delay, then
+     flash back to opacity: 0 when the animation fires — or worse,
+     never appear if the animation duration is very short. */
+  .animate-fadeInUp {
+    animation: fadeInUp 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .animate-slideInLeft {
+    animation: slideInLeft 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .animate-slideInRight {
+    animation: slideInRight 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .animate-scaleIn {
+    animation: scaleIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .animate-float {
+    animation: float 5s ease-in-out infinite;
+  }
+
+  .animate-glow {
+    animation: glow 3s ease-in-out infinite;
+  }
+
+  .animate-pulse-dot {
+    animation: pulse-dot 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .animate-ping-slow {
+    animation: ping-slow 5s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  /* Gently cycles the box-shadow on the assistant sidebar button
+     to produce a soft indigo border glow that draws the eye without
+     being distracting. The shadow pulses between a tight warm-indigo
+     ring and a slightly wider, brighter ring over 2.4 s. */
+  @keyframes ai-border-pulse {
+    0%, 100% {
+      box-shadow:
+        0 0 0 1.5px rgba(129, 140, 248, 0.55),
+        0 0 8px 1px rgba(129, 140, 248, 0.2);
+    }
+    50% {
+      box-shadow:
+        0 0 0 2.5px rgba(165, 180, 252, 0.85),
+        0 0 16px 4px rgba(129, 140, 248, 0.35);
+    }
+  }
+
+  .animate-ai-border-pulse {
+    animation: ai-border-pulse 2.4s ease-in-out infinite;
+  }
+
+  /* Stagger delays — redefined so they apply to `animation-delay`
+     (Tailwind's built-in `delay-*` only targets `transition-delay`). */
+  .delay-100 {
+    animation-delay: 0.1s;
+  }
+
+  .delay-200 {
+    animation-delay: 0.2s;
+  }
+
+  /* Hide scrollbar while maintaining scroll functionality
+     across browsers (Chrome, Firefox, Safari, Edge). */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Microsoft Edge / IE inject a native password-reveal ("eye") and clear ("x")
+   control into password inputs once the user types. The app ships its own
+   show/hide control, so the native ones produce a duplicate eye icon on Edge.
+   Suppress them globally so every password field shows only the custom control.
+   Harmless on Chrome/Safari/Firefox, which never render these pseudo-elements,
+   and it does not touch the custom toggle (which swaps the input to type=text
+   when revealed — a type Edge never decorates). */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
+}
