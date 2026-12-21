@@ -334,3 +334,26 @@ export async function signOut() {
   await supabase.auth.signOut()
   revalidatePath('/', 'layout')
 }
+
+export async function signOutEverywhere() {
+  const { supabase } = await getRequestUser()
+  await supabase.auth.signOut({ scope: 'global' })
+  revalidatePath('/', 'layout')
+}
+
+export async function changePassword(input: { password: string }): Promise<ActionResult> {
+  const parsed = z.object({ password: z.string().min(8).max(72) }).safeParse(input)
+  if (!parsed.success) return { ok: false, error: 'Use a password between 8 and 72 characters.' }
+  const { supabase, user } = await getRequestUser()
+  if (!user) return { ok: false, error: 'Please sign in again.' }
+
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password })
+  if (error) {
+    if (error.code === 'same_password') return { ok: false, error: 'Choose a password you have not used before.' }
+    if (error.code === 'weak_password') return { ok: false, error: 'That password is too easy to guess. Try a longer one.' }
+    return { ok: false, error: UNEXPECTED }
+  }
+
+  await supabase.auth.signOut({ scope: 'others' })
+  return { ok: true }
+}
