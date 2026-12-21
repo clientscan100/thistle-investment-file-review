@@ -1,22 +1,34 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Spinner } from '@/components/ui/spinner'
 import { createClient } from '@/lib/supabase/client'
 import { ACCEPT_ATTRIBUTE, isAllowedMimeType, MAX_UPLOAD_BYTES } from '@/lib/documents/constants'
+import { resultsHref } from '@/lib/documents/results-link'
 import { isSameFileName, nextAvailableName } from '@/lib/documents/file-names'
 import { deleteDocument, recordUploadedDocument } from '@/app/actions/documents'
 import { UploadPromptDialog, type UploadChoice, type UploadPrompt } from '@/components/documents/upload-prompt-dialog'
+import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 import { cn } from '@/lib/utils'
 
 function safeFileName(name: string) {
   return name.normalize('NFKD').replace(/[^\w.-]+/g, '_').slice(-120) || 'document'
 }
 
-export function DocumentUploader({ clientId, caseId, companyId }: { clientId: string; caseId: string; companyId: string }) {
+export function DocumentUploader({
+  clientId,
+  caseId,
+  companyId,
+  statuses,
+}: {
+  clientId: string
+  caseId: string
+  companyId: string
+  statuses: Record<string, ExtractionStatus>
+}) {
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -25,6 +37,16 @@ export function DocumentUploader({ clientId, caseId, companyId }: { clientId: st
   const [promptOpen, setPromptOpen] = useState(false)
   const answerRef = useRef<((choice: UploadChoice) => void) | null>(null)
   const busyRef = useRef(false)
+  const [awaiting, setAwaiting] = useState<string[]>([])
+
+  const allRead = awaiting.length > 0 && awaiting.every((id) => statuses[id] === 'done' || statuses[id] === 'failed')
+
+  // Only files uploaded from this screen open their results, and only if the person is still here.
+  useEffect(() => {
+    if (!allRead || uploading) return
+    setAwaiting([])
+    router.push(resultsHref(`/dashboard/clients/${clientId}/cases/${caseId}`, awaiting[0], awaiting))
+  }, [allRead, uploading, awaiting, clientId, caseId, router])
 
   function ask(next: UploadPrompt) {
     setPrompt(next)
@@ -115,6 +137,8 @@ export function DocumentUploader({ clientId, caseId, companyId }: { clientId: st
       toast.error(`${file.name}: ${result.error}`)
       return
     }
+    const documentId = result.data!.id
+    setAwaiting((ids) => [...ids.filter((id) => id !== replaceId), documentId])
     if (replaceId) {
       const removed = await deleteDocument(replaceId)
       if (removed.ok) toast.success(`${name} replaced.`)
@@ -123,7 +147,7 @@ export function DocumentUploader({ clientId, caseId, companyId }: { clientId: st
     router.refresh()
 
     // Fire the read; the list polls for the result. Reading a long document can take a few minutes.
-    void fetch(`/api/documents/${result.data!.id}/extract`, { method: 'POST' }).then(() => router.refresh())
+    void fetch(`/api/documents/${documentId}/extract`, { method: 'POST' }).then(() => router.refresh())
   }
 
   async function handleFiles(files: FileList | null) {
@@ -172,6 +196,11 @@ export function DocumentUploader({ clientId, caseId, companyId }: { clientId: st
           </button>
         ) : null}
         <p className="text-xs text-muted-foreground">PDF, Word, image or text. Up to 25 MB each.</p>
+        <p role="status" className="text-sm text-brand empty:hidden">
+          {awaiting.length > 0 && !uploading
+            ? `Reading ${awaiting.length === 1 ? 'your document' : `${awaiting.length} documents`}. The results will open when ready.`
+            : null}
+        </p>
       </div>
       <input
         ref={inputRef}

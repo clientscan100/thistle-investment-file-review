@@ -6,6 +6,7 @@ import { CaseFormDialog } from '@/components/cases/case-form-dialog'
 import { DeleteCaseButton } from '@/components/cases/delete-case-button'
 import { DocumentsList } from '@/components/documents/documents-list'
 import { DocumentUploader } from '@/components/documents/document-uploader'
+import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 import { isManager, requireMember } from '@/lib/auth/session'
 
 export const metadata = { title: 'Case' }
@@ -58,7 +59,12 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
               Drag and drop files to upload them. All of the content in each file is read and extracted.
             </p>
           </div>
-          <DocumentUploader clientId={id} caseId={caseId} companyId={membership.companyId} />
+          <DocumentUploader
+            clientId={id}
+            caseId={caseId}
+            companyId={membership.companyId}
+            statuses={Object.fromEntries((documents ?? []).map((d) => [d.id, d.extraction_status as ExtractionStatus]))}
+          />
           <DocumentsList
             clientId={id}
             caseId={caseId}

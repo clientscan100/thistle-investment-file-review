@@ -1,4 +1,6 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { X } from 'lucide-react'
 import { z } from 'zod'
 import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
@@ -6,6 +8,9 @@ import { DocumentActions } from '@/components/documents/document-actions'
 import { DocumentContent } from '@/components/documents/document-content'
 import { ExtractionReportView } from '@/components/documents/extraction-report-view'
 import { ExtractionStatusBadge, type ExtractionStatus } from '@/components/documents/extraction-status-badge'
+import { ResultsStepper } from '@/components/documents/results-stepper'
+import { Button } from '@/components/ui/button'
+import { parseUploadedIds } from '@/lib/documents/results-link'
 import type { ExtractionReport } from '@/lib/documents/report'
 import { requireMember } from '@/lib/auth/session'
 import { fileKindLabel } from '@/lib/documents/constants'
@@ -13,8 +18,14 @@ import { formatBytes, formatDateTime } from '@/lib/format'
 
 export const metadata = { title: 'Document' }
 
-export default async function DocumentPage({ params }: { params: Promise<{ id: string; caseId: string; docId: string }> }) {
-  const { id, caseId, docId } = await params
+export default async function DocumentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string; caseId: string; docId: string }>
+  searchParams: Promise<{ uploaded?: string | string[] }>
+}) {
+  const [{ id, caseId, docId }, { uploaded }] = await Promise.all([params, searchParams])
   const uuid = z.string().uuid()
   if (!uuid.safeParse(id).success || !uuid.safeParse(caseId).success || !uuid.safeParse(docId).success) notFound()
   const { supabase } = await requireMember()
@@ -39,6 +50,8 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   // Documents read before the report existed have no report and fall back to plain text.
   const report = (doc.extraction_report as ExtractionReport | null) ?? null
 
+  const caseHref = `/dashboard/clients/${id}/cases/${caseId}`
+
   return (
     <>
       <PageHeader
@@ -48,7 +61,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
               { label: 'Clients', href: '/dashboard' },
               { label: client?.legal_entity_name ?? 'Client', href: `/dashboard/clients/${id}` },
               ...(project ? [{ label: project.project_ref, href: `/dashboard/clients/${id}` }] : []),
-              { label: `Case ${kase.case_ref}`, href: `/dashboard/clients/${id}/cases/${caseId}` },
+              { label: `Case ${kase.case_ref}`, href: caseHref },
             ]}
           />
         }
@@ -60,9 +73,20 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
             {status === 'done' && doc.extracted_at ? ` · read ${formatDateTime(doc.extracted_at)}` : null}
           </span>
         }
-        actions={<DocumentActions documentId={doc.id} clientId={id} caseId={caseId} status={status} />}
+        actions={
+          <>
+            <DocumentActions documentId={doc.id} clientId={id} caseId={caseId} status={status} />
+            <Button asChild>
+              <Link href={caseHref}>
+                <X aria-hidden="true" />
+                Close and upload more
+              </Link>
+            </Button>
+          </>
+        }
       />
       <div className="flex flex-col gap-4 px-6 py-6 lg:px-10">
+        <ResultsStepper caseHref={caseHref} ids={parseUploadedIds(uploaded)} currentId={doc.id} />
         {status === 'failed' && doc.extraction_error ? (
           <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             {doc.extraction_error}
