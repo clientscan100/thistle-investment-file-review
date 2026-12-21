@@ -23,11 +23,13 @@ const inter = localFont({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Thistle | Investment File Review',
-    template: '%s | Thistle',
+    default: 'FileTrace | Investment File Review',
+    template: '%s | FileTrace',
   },
-  description: 'Client records and AI-assisted extraction of key data points from investment advice files.',
-  applicationName: 'Thistle',
+  description:
+    'FileTrace by Thistle Consulting: client records and AI-assisted extraction of key data points from investment advice files.',
+  applicationName: 'FileTrace',
+  icons: { icon: '/brand/filetrace-icon.svg' },
   robots: { index: false, follow: false },
 }
 
@@ -35,7 +37,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#0f2744',
+  themeColor: '#300338',
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

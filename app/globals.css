@@ -19,39 +19,34 @@
 
 :root {
   /* Professional core tokens */
-  /* App surface — #f8fafc. Previously oklch(0.92 0.004 280), a grey-lavender
-     that no dashboard route ever showed because the dashboard layout painted
-     over it with an inline backgroundColor. The token now holds the colour the
-     app actually renders, so `bg-background` and Design Mode both work. */
-  --background: #f8fafc;
-  --foreground: #0f2744;
+  /* App surface — a near-white with a faint plum cast. */
+  --background: #faf8fb;
+  --foreground: #300338;
   --card: oklch(1 0 0);
-  --card-foreground: #0f2744;
+  --card-foreground: #300338;
   --popover: oklch(1 0 0);
-  --popover-foreground: #0f2744;
+  --popover-foreground: #300338;
 
   /* ------------------------------------------------------------------
      Brand palette — five colours, stated once.
 
-     These are declared as hex rather than oklch on purpose: each one is
-     promoted verbatim from a literal that was pasted across the codebase
-     (#0F2744 alone appeared 250 times, plus three competing "primary"
-     blues — #0066cc, #2563eb and bg-blue-600). Keeping the hex makes the
-     mapping auditable; converting them would silently shift the brand.
+     Declared as hex so they match the logo file exactly.
 
-       --primary   #0066cc  action blue — buttons, links, focus rings
-       --brand     #0F2744  navy — headings, sidebar, dark surfaces
-       --success   #059669  green — completed / signed / positive states
-       + neutrals (card white, #f8fafc surface, slate borders)
-       + --destructive (unchanged)
+       --primary   #8a2399  deep magenta — buttons, links, focus rings
+       --brand     #300338  plum — headings, sidebar, dark surfaces
+       --success   #059669  green — completed / positive states
+       + neutrals (card white, #faf8fb surface, borders)
+       + --destructive
      ------------------------------------------------------------------ */
-  --primary: #0066cc;
+  /* FileTrace palette, taken from the Thistle Consulting logo: plum #300338
+     (wordmark) and magenta #b438c8 (mark). The magenta itself is only ~4:1
+     against white, so buttons and links use a deeper shade that passes AA;
+     the logo magenta is kept for the sidebar rail where it sits on plum. */
+  --primary: #8a2399;
   --primary-foreground: oklch(1 0 0);
-  --brand: #0f2744;
+  --brand: #300338;
   --brand-foreground: oklch(1 0 0);
-  /* Navy at ~4% — the tint behind navy icons in stat cards and empty states,
-     previously the literal #f0f4fa. */
-  --brand-muted: #f0f4fa;
+  --brand-muted: #f6eef8;
   --success: #059669;
   --success-foreground: oklch(1 0 0);
   --success-muted: #d1fae5;
@@ -60,41 +55,41 @@
      used ~77 times and `bg-muted` ~133 times; lightening the base tokens
      would make every one of those surfaces and hairlines vanish. */
   --secondary: oklch(0.89 0.005 280);
-  --secondary-foreground: #0f2744;
+  --secondary-foreground: #300338;
   --muted: oklch(0.86 0.005 280);
   --muted-foreground: oklch(0.45 0.02 280);
   /* --accent is the hover/highlight surface for menu and select items. It
      used to hold a saturated blue with white text, which is not what any
      shadcn primitive uses it for — dropdown rows lit up solid blue on
      hover. It is now the subtle tint the primitives expect. */
-  --accent: #eef2f7;
-  --accent-foreground: #0f2744;
+  --accent: #f5eef7;
+  --accent-foreground: #300338;
   --destructive: oklch(0.6 0.2 25);
   --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.84 0.004 280);
   --input: oklch(0.94 0.003 280);
-  --ring: #0066cc;
+  --ring: #8a2399;
   --radius: 0.5rem;
 
   /* Sidebar — now derived from --brand instead of holding an unrelated
      near-black. These tokens were previously dead: the sidebar hardcoded its
      own navy gradient and never referenced any of them. */
-  --sidebar: #0f2744;
+  --sidebar: #300338;
   --sidebar-foreground: oklch(0.98 0.002 280);
-  --sidebar-primary: #0066cc;
+  --sidebar-primary: #b438c8;
   --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent: oklch(1 0 0 / 8%);
   --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: #0066cc;
+  --sidebar-ring: #b438c8;
   /* Raised surfaces inside the sidebar: the gradient's lower stop, the
      capture popover, and the identity card. These were three separate
      near-identical navies in sidebar.tsx (#1a3654, #12324f, #1e3a5c) —
      drift too subtle to read as intentional, so they collapse to one. */
-  --sidebar-elevated: #1c3654;
+  --sidebar-elevated: #4a1253;
   /* Active-item rail. Deliberately lighter than --sidebar-primary, which
      fails contrast against the navy at a 3px width. */
-  --sidebar-indicator: #4d94e0;
+  --sidebar-indicator: #d06ae0;
 }
 
 @theme inline {

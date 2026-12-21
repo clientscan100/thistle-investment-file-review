@@ -39,7 +39,7 @@ export function AppSidebar({
       <div className="flex items-center gap-3 border-b border-sidebar-border px-5 py-4">
         <BrandMark />
         <div className="flex min-w-0 flex-col">
-          <span className="font-serif text-base font-semibold leading-tight">Thistle</span>
+          <span className="font-serif text-base font-semibold leading-tight">FileTrace</span>
           <span className="truncate text-xs text-sidebar-foreground/60">{firmName}</span>
         </div>
       </div>
