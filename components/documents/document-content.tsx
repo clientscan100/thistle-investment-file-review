@@ -4,25 +4,36 @@ import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
+import { ReadingProgress } from '@/components/documents/reading-progress'
+import { useRefreshWhile } from '@/components/documents/use-refresh-while'
+import type { ExtractionProgress } from '@/lib/documents/progress'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 
 export function DocumentContent({
   status,
+  documentName,
+  progress,
   content,
   truncated,
 }: {
   status: ExtractionStatus
+  documentName: string
+  progress: ExtractionProgress | null
   content: string | null
   truncated: boolean
 }) {
   const [copied, setCopied] = useState(false)
+  const inProgress = status === 'pending' || status === 'running'
+  useRefreshWhile(inProgress)
 
-  if (status === 'pending' || status === 'running') {
+  if (inProgress) {
     return (
-      <div role="status" className="flex items-center gap-3 rounded-lg border border-border bg-card px-5 py-6 text-sm text-muted-foreground">
-        <Spinner />
-        Reading the document. This page updates when it is finished.
+      <div className="flex flex-col gap-4 rounded-lg border border-border bg-card px-5 py-6 text-sm text-muted-foreground">
+        <p role="status">
+          {status === 'running' ? 'Reading the document. ' : 'Waiting to be read. '}
+          This page updates when it is finished.
+        </p>
+        {status === 'running' ? <ReadingProgress progress={progress} documentName={documentName} className="max-w-md" /> : null}
       </div>
     )
   }

@@ -2,6 +2,7 @@ import 'server-only'
 
 import { PDFDocument } from 'pdf-lib'
 import { extractText, getDocumentProxy } from 'unpdf'
+import type { OnProgress } from '@/lib/documents/progress'
 import type { BlockDraft, ExtractionDraft, GapDraft, PageSummary } from '@/lib/documents/report'
 import { buildReference, findMissing, MIN_REFERENCE_TOKENS, supportRatio, type Reference } from '@/lib/documents/verify'
 import { mapLimit, readPages, type AiPage } from '@/lib/documents/vision'
@@ -75,7 +76,7 @@ function coverageFor(result: PageResult, pageText: string, reference: Reference 
   return { coverage: report.coverage, missing: report.missing }
 }
 
-export async function extractPdf(bytes: Uint8Array, deadline: number): Promise<ExtractionDraft> {
+export async function extractPdf(bytes: Uint8Array, deadline: number, onProgress?: OnProgress): Promise<ExtractionDraft> {
   const texts = await textLayer(bytes)
 
   let source: PDFDocument | null = null
@@ -95,6 +96,10 @@ export async function extractPdf(bytes: Uint8Array, deadline: number): Promise<E
   } else {
     chunks.push({ start: 1, count: Math.max(1, pageCount) })
   }
+
+  let pagesDone = 0
+  const reportRead = () => onProgress?.({ stage: 'reading', unit: 'page', done: pagesDone, total: pageCount })
+  reportRead()
 
   await mapLimit(chunks, CONCURRENCY, async (chunk) => {
     const range = chunk.count === 1 ? `Page ${chunk.start}` : `Pages ${chunk.start} to ${chunk.start + chunk.count - 1}`
@@ -122,6 +127,8 @@ export async function extractPdf(bytes: Uint8Array, deadline: number): Promise<E
       console.error('[extract] pages failed', chunk.start, error instanceof Error ? error.message : error)
       gaps.push({ page: chunk.start, kind: 'not_processed', location: range, description: 'The AI could not read these pages. Use Read again to retry.' })
     }
+    pagesDone += chunk.count
+    reportRead()
   })
 
   if (!results.size) return { method: 'pdf', blocks: [], gaps, pages: [], pagesTotal: pageCount || null }
@@ -154,7 +161,10 @@ export async function extractPdf(bytes: Uint8Array, deadline: number): Promise<E
     })
     .slice(0, MAX_RETRY_PAGES)
 
-  if (source) {
+  if (source && retryPages.length) {
+    let rechecked = 0
+    const reportCheck = () => onProgress?.({ stage: 'checking', unit: 'page', done: rechecked, total: retryPages.length })
+    reportCheck()
     await mapLimit(retryPages, CONCURRENCY, async (page) => {
       if (Date.now() > deadline) return
       try {
@@ -173,6 +183,9 @@ export async function extractPdf(bytes: Uint8Array, deadline: number): Promise<E
         }
       } catch (error) {
         console.warn('[extract] re-read failed', page, error instanceof Error ? error.message : error)
+      } finally {
+        rechecked += 1
+        reportCheck()
       }
     })
   }

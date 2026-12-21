@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { RotateCw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -19,13 +19,33 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { deleteDocument } from '@/app/actions/documents'
 import { OpenFileButton } from '@/components/documents/open-file-button'
+import { useRefreshWhile } from '@/components/documents/use-refresh-while'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 
 export function DocumentActions({ documentId, clientId, caseId, status }: { documentId: string; clientId: string; caseId: string; status: ExtractionStatus }) {
   const router = useRouter()
-  const [rereading, startReread] = useTransition()
+  // Not a transition: refreshes made during one are held back until it ends, which would hide the reading progress.
+  const [rereading, setRereading] = useState(false)
   const [deleting, startDelete] = useTransition()
   const busy = status === 'pending' || status === 'running'
+  useRefreshWhile(rereading && !busy)
+
+  async function readAgain() {
+    setRereading(true)
+    try {
+      const res = await fetch(`/api/documents/${documentId}/extract`, { method: 'POST' })
+      if (res.ok) toast.success('Document read again.')
+      else {
+        const body = (await res.json().catch(() => ({}))) as { error?: string }
+        toast.error(body.error ?? 'Could not read the document.')
+      }
+    } catch {
+      toast.error('The connection was lost. The document may still be being read.')
+    } finally {
+      setRereading(false)
+      router.refresh()
+    }
+  }
 
   return (
     <>
@@ -33,16 +53,7 @@ export function DocumentActions({ documentId, clientId, caseId, status }: { docu
       <Button
         variant="outline"
         disabled={busy || rereading}
-        onClick={() =>
-          startReread(async () => {
-            const res = await fetch(`/api/documents/${documentId}/extract`, { method: 'POST' })
-            if (!res.ok) {
-              const body = (await res.json().catch(() => ({}))) as { error?: string }
-              toast.error(body.error ?? 'Could not read the document.')
-            } else toast.success('Document read again.')
-            router.refresh()
-          })
-        }
+        onClick={() => void readAgain()}
       >
         {rereading || busy ? <Spinner /> : <RotateCw aria-hidden="true" />}
         {rereading || busy ? 'Reading…' : status === 'failed' ? 'Retry' : 'Read again'}
