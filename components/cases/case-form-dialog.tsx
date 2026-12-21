@@ -17,22 +17,55 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { createCase, updateCase } from '@/app/actions/cases'
-import { CASE_REF_MAX_LENGTH } from '@/lib/cases/constants'
+import { CASE_REF_MAX_LENGTH, PROJECT_REF_MAX_LENGTH } from '@/lib/cases/constants'
 
-type Initial = { id: string; case_ref: string; project_ref: string | null }
+type Initial = { id: string; case_ref: string; project_id: string | null }
 
-export function CaseFormDialog({ mode, clientId, initial }: { mode: 'create' | 'edit'; clientId: string; initial?: Initial }) {
+export type ProjectOption = { id: string; project_ref: string }
+
+const NO_PROJECT = 'none'
+const NEW_PROJECT = 'new'
+
+export function CaseFormDialog({
+  mode,
+  clientId,
+  projects,
+  initial,
+  project,
+}: {
+  mode: 'create' | 'edit'
+  clientId: string
+  projects: ProjectOption[]
+  initial?: Initial
+  /** Preselects a project and renders the compact trigger used inside a project group. */
+  project?: ProjectOption
+}) {
+  const initialProject = initial?.project_id ?? project?.id ?? NO_PROJECT
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [projectChoice, setProjectChoice] = useState(initialProject)
   const [pending, startTransition] = useTransition()
+
+  function onOpenChange(next: boolean) {
+    setOpen(next)
+    setError(null)
+    if (next) setProjectChoice(initialProject)
+  }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    const input = { case_ref: String(f.get('case_ref') ?? ''), project_ref: String(f.get('project_ref') ?? '') }
+    const newProjectRef = String(f.get('new_project_ref') ?? '').trim()
+    if (projectChoice === NEW_PROJECT && !newProjectRef) return setError('Enter a reference for the new project.')
+    const input = {
+      case_ref: String(f.get('case_ref') ?? ''),
+      project_id: projectChoice === NO_PROJECT || projectChoice === NEW_PROJECT ? null : projectChoice,
+      new_project_ref: projectChoice === NEW_PROJECT ? newProjectRef : null,
+    }
     setError(null)
     startTransition(async () => {
       if (mode === 'create') {
@@ -52,9 +85,14 @@ export function CaseFormDialog({ mode, clientId, initial }: { mode: 'create' | '
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => (setOpen(o), setError(null))}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        {mode === 'create' ? (
+        {mode === 'create' && project ? (
+          <Button variant="ghost" size="sm" aria-label={`Add case to ${project.project_ref}`}>
+            <Plus aria-hidden="true" />
+            Add case
+          </Button>
+        ) : mode === 'create' ? (
           <Button>
             <Plus aria-hidden="true" />
             Add case
@@ -94,9 +132,29 @@ export function CaseFormDialog({ mode, clientId, initial }: { mode: 'create' | '
             </p>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="project_ref">Project reference</Label>
-            <Input id="project_ref" name="project_ref" maxLength={100} defaultValue={initial?.project_ref ?? ''} autoComplete="off" />
+            <Label htmlFor="case_project">Project</Label>
+            <Select value={projectChoice} onValueChange={setProjectChoice}>
+              <SelectTrigger id="case_project" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_PROJECT}>No project</SelectItem>
+                {projects.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.project_ref}
+                  </SelectItem>
+                ))}
+                <SelectSeparator />
+                <SelectItem value={NEW_PROJECT}>New project…</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
+          {projectChoice === NEW_PROJECT ? (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="new_project_ref">New project reference</Label>
+              <Input id="new_project_ref" name="new_project_ref" required maxLength={PROJECT_REF_MAX_LENGTH} autoComplete="off" />
+            </div>
+          ) : null}
           <DialogFooter>
             <Button type="submit" disabled={pending}>
               {pending ? <Spinner /> : null}

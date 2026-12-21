@@ -16,9 +16,10 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   if (!z.string().uuid().safeParse(id).success || !z.string().uuid().safeParse(caseId).success) notFound()
   const { supabase, membership } = await requireMember()
 
-  const [{ data: kase }, { data: client }, { data: documents }] = await Promise.all([
-    supabase.from('cases').select('id, case_ref, project_ref').eq('id', caseId).eq('client_id', id).maybeSingle(),
+  const [{ data: kase }, { data: client }, { data: projects }, { data: documents }] = await Promise.all([
+    supabase.from('cases').select('id, case_ref, project_id').eq('id', caseId).eq('client_id', id).maybeSingle(),
     supabase.from('clients').select('legal_entity_name').eq('id', id).maybeSingle(),
+    supabase.from('projects').select('id, project_ref').eq('client_id', id).order('project_ref'),
     supabase
       .from('client_documents')
       .select('id, name, mime_type, size_bytes, extraction_status, extraction_error, content_markdown, content_truncated, created_at, overall_confidence, gap_count')
@@ -26,6 +27,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
       .order('created_at', { ascending: false }),
   ])
   if (!kase || !client) notFound()
+  const project = projects?.find((p) => p.id === kase.project_id)
 
   return (
     <>
@@ -37,10 +39,10 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           </Link>
         }
         title={`Case ${kase.case_ref}`}
-        description={kase.project_ref ? `Project: ${kase.project_ref}` : undefined}
+        description={project ? `Project: ${project.project_ref}` : 'No project'}
         actions={
           <>
-            <CaseFormDialog mode="edit" clientId={id} initial={kase} />
+            <CaseFormDialog mode="edit" clientId={id} projects={projects ?? []} initial={kase} />
             {isManager(membership.role) ? <DeleteCaseButton id={kase.id} caseRef={kase.case_ref} /> : null}
           </>
         }

@@ -30,9 +30,10 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
       .eq('case_id', caseId)
       .eq('client_id', id)
       .maybeSingle(),
-    supabase.from('cases').select('case_ref').eq('id', caseId).eq('client_id', id).maybeSingle(),
+    supabase.from('cases').select('case_ref, projects(project_ref)').eq('id', caseId).eq('client_id', id).maybeSingle(),
   ])
   if (!doc || !kase) notFound()
+  const project = kase.projects as unknown as { project_ref: string } | null
 
   const status = doc.extraction_status as ExtractionStatus
   // Documents read before the report existed have no report and fall back to plain text.
@@ -45,6 +46,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
           <Link href={`/dashboard/clients/${id}/cases/${caseId}`} className="inline-flex items-center gap-1 hover:text-foreground">
             <ChevronLeft className="size-4" aria-hidden="true" />
             Case {kase.case_ref}
+            {project ? ` · ${project.project_ref}` : null}
           </Link>
         }
         title={doc.name}

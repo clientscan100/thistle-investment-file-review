@@ -5,18 +5,14 @@ import { formatDate } from '@/lib/format'
 export type CaseRow = {
   id: string
   caseRef: string
-  projectRef: string | null
+  projectId: string | null
   documentCount: number
   createdAt: string
 }
 
 export function CasesList({ clientId, cases }: { clientId: string; cases: CaseRow[] }) {
-  if (!cases.length) {
-    return <p className="text-sm text-muted-foreground">No cases yet. Add a case to start uploading documents.</p>
-  }
-
   return (
-    <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+    <ul className="flex flex-col divide-y divide-border">
       {cases.map((c) => (
         <li key={c.id}>
           <Link
@@ -28,13 +24,10 @@ export function CasesList({ clientId, cases }: { clientId: string; cases: CaseRo
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate font-mono text-sm font-medium">{c.caseRef}</span>
-              <span className="truncate text-xs text-muted-foreground">{c.projectRef || 'No project reference'}</span>
+              <span className="truncate text-xs text-muted-foreground">Added {formatDate(c.createdAt)}</span>
             </span>
-            <span className="flex shrink-0 flex-col items-end text-xs text-muted-foreground">
-              <span>
-                {c.documentCount} {c.documentCount === 1 ? 'document' : 'documents'}
-              </span>
-              <span>{formatDate(c.createdAt)}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {c.documentCount} {c.documentCount === 1 ? 'document' : 'documents'}
             </span>
           </Link>
         </li>

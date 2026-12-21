@@ -13,7 +13,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   let query = supabase
     .from('clients')
     .select(
-      'id, legal_entity_name, company_number, reference, primary_contact_name, primary_contact_email, updated_at, client_documents(count)',
+      'id, legal_entity_name, company_number, reference, primary_contact_name, primary_contact_email, updated_at, projects(count), cases(count)',
     )
     .order('legal_entity_name')
     .limit(500)
@@ -52,7 +52,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             reference: c.reference,
             primaryContact: [c.primary_contact_name, c.primary_contact_email].filter(Boolean).join(' · ') || null,
             updatedAt: c.updated_at,
-            documentCount: (c.client_documents as unknown as { count: number }[])?.[0]?.count ?? 0,
+            projectCount: (c.projects as unknown as { count: number }[])?.[0]?.count ?? 0,
+            caseCount: (c.cases as unknown as { count: number }[])?.[0]?.count ?? 0,
           }))}
         />
       </div>

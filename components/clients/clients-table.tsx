@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { FileText, Search, UsersRound } from 'lucide-react'
+import { FolderKanban, FolderOpen, Search, UsersRound } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { formatDate } from '@/lib/format'
@@ -15,7 +15,8 @@ export type ClientRow = {
   reference: string | null
   primaryContact: string | null
   updatedAt: string
-  documentCount: number
+  projectCount: number
+  caseCount: number
 }
 
 export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; initialQuery: string }) {
@@ -56,7 +57,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
             <EmptyDescription>
               {initialQuery
                 ? 'Try a different entity name, company number or reference.'
-                : 'Add your first corporate client to start uploading their documents.'}
+                : 'Add your first corporate client to start organising their projects and cases.'}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -68,7 +69,8 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
                 <th scope="col" className="px-4 py-3 font-medium">Legal entity</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Reference</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">Primary contact</th>
-                <th scope="col" className="px-4 py-3 font-medium">Documents</th>
+                <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Projects</th>
+                <th scope="col" className="px-4 py-3 font-medium">Cases</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Updated</th>
               </tr>
             </thead>
@@ -85,10 +87,16 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
                   </td>
                   <td className="hidden px-4 py-3 font-mono text-xs md:table-cell">{c.reference ?? '—'}</td>
                   <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">{c.primaryContact ?? '—'}</td>
+                  <td className="hidden px-4 py-3 sm:table-cell">
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                      <FolderKanban className="size-3.5" aria-hidden="true" />
+                      {c.projectCount}
+                    </span>
+                  </td>
                   <td className="px-4 py-3">
                     <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                      <FileText className="size-3.5" aria-hidden="true" />
-                      {c.documentCount}
+                      <FolderOpen className="size-3.5" aria-hidden="true" />
+                      {c.caseCount}
                     </span>
                   </td>
                   <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">{formatDate(c.updatedAt)}</td>

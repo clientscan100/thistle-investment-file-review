@@ -4,7 +4,8 @@ import { z } from 'zod'
 import { ChevronLeft } from 'lucide-react'
 import { PageHeader } from '@/components/app/page-header'
 import { CaseFormDialog } from '@/components/cases/case-form-dialog'
-import { CasesList } from '@/components/cases/cases-list'
+import { ProjectCaseGroups } from '@/components/cases/project-case-groups'
+import { ProjectFormDialog } from '@/components/cases/project-form-dialog'
 import { ClientFormDialog } from '@/components/clients/client-form-dialog'
 import { DeleteClientButton } from '@/components/clients/delete-client-button'
 import { isManager, requireMember } from '@/lib/auth/session'
@@ -12,7 +13,7 @@ import { formatDate } from '@/lib/format'
 
 export const metadata = { title: 'Client' }
 
-function Contact({ name, email }: { name: string | null; email: string | null }) {
+function contact(name: string | null, email: string | null) {
   if (!name && !email) return null
   return (
     <span className="flex flex-col">
@@ -31,7 +32,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   if (!z.string().uuid().safeParse(id).success) notFound()
   const { supabase, membership } = await requireMember()
 
-  const [{ data: client }, { data: cases }, { data: docs }] = await Promise.all([
+  const [{ data: client }, { data: projects }, { data: cases }, { data: docs }] = await Promise.all([
     supabase
       .from('clients')
       .select(
@@ -39,9 +40,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       )
       .eq('id', id)
       .maybeSingle(),
+    supabase.from('projects').select('id, project_ref').eq('client_id', id).order('project_ref'),
     supabase
       .from('cases')
-      .select('id, case_ref, project_ref, created_at')
+      .select('id, case_ref, project_id, created_at')
       .eq('client_id', id)
       .order('created_at', { ascending: false }),
     supabase.from('client_documents').select('case_id').eq('client_id', id),
@@ -58,8 +60,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       label: 'Registered address',
       value: client.registered_address ? <span className="whitespace-pre-line">{client.registered_address}</span> : null,
     },
-    { label: 'Primary contact', value: <Contact name={client.primary_contact_name} email={client.primary_contact_email} /> },
-    { label: 'Secondary contact', value: <Contact name={client.secondary_contact_name} email={client.secondary_contact_email} /> },
+    { label: 'Primary contact', value: contact(client.primary_contact_name, client.primary_contact_email) },
+    { label: 'Secondary contact', value: contact(client.secondary_contact_name, client.secondary_contact_email) },
     { label: 'Client since', value: formatDate(client.created_at) },
   ]
 
@@ -105,18 +107,25 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex flex-col gap-1">
               <h2 id="cases-heading" className="font-serif text-lg font-semibold text-brand">
-                Cases
+                Projects and cases
               </h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">Open a case to upload and read its documents.</p>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Group related cases under a project. Open a case to upload and read its documents.
+              </p>
             </div>
-            <CaseFormDialog mode="create" clientId={client.id} />
+            <div className="flex flex-wrap items-center gap-2">
+              <ProjectFormDialog mode="create" clientId={client.id} />
+              <CaseFormDialog mode="create" clientId={client.id} projects={projects ?? []} />
+            </div>
           </div>
-          <CasesList
+          <ProjectCaseGroups
             clientId={client.id}
+            projects={projects ?? []}
+            canDelete={isManager(membership.role)}
             cases={(cases ?? []).map((c) => ({
               id: c.id,
               caseRef: c.case_ref,
-              projectRef: c.project_ref,
+              projectId: c.project_id,
               documentCount: counts.get(c.id) ?? 0,
               createdAt: c.created_at,
             }))}
