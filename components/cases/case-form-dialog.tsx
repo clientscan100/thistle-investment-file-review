@@ -18,7 +18,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
-import { CASE_REF_MAX_LENGTH, createCase, updateCase } from '@/app/actions/cases'
+import { createCase, updateCase } from '@/app/actions/cases'
+import { CASE_REF_MAX_LENGTH } from '@/lib/cases/constants'
 
 type Initial = { id: string; case_ref: string; project_ref: string | null }
 

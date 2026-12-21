@@ -3,9 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { getMembership, getRequestUser } from '@/lib/auth/session'
+import { CASE_REF_MAX_LENGTH } from '@/lib/cases/constants'
 import type { ActionResult } from '@/app/actions/firm'
-
-export const CASE_REF_MAX_LENGTH = 10
 
 const CaseSchema = z.object({
   case_ref: z
