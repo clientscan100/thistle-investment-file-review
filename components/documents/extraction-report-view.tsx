@@ -12,6 +12,7 @@ import {
   GAP_LABEL,
   REVIEW_THRESHOLD,
   confidenceBand,
+  confirmedShare,
   formatConfidence,
   type ExtractedBlock,
   type ExtractionGap,
@@ -20,7 +21,7 @@ import {
 } from '@/lib/documents/report'
 import { cn } from '@/lib/utils'
 
-type Filter = 'all' | 'review' | 'ai' | 'file'
+type Filter = 'all' | 'review' | 'confirmed' | 'unconfirmed'
 
 const KIND_LABEL: Record<ExtractedBlock['kind'], string> = {
   heading: 'Heading',
@@ -37,6 +38,8 @@ const KIND_LABEL: Record<ExtractedBlock['kind'], string> = {
 export function ExtractionReportView({ report, copyText }: { report: ExtractionReport; copyText: string | null }) {
   const { stats } = report
   const band = confidenceBand(stats.overallConfidence)
+  const confirmed = confirmedShare(report.blocks)
+  const nothingToCompare = confirmed === 0 && stats.pagesChecked === 0
   const [copied, setCopied] = useState(false)
 
   async function copy() {
@@ -75,12 +78,12 @@ export function ExtractionReportView({ report, copyText }: { report: ExtractionR
         </div>
         <Stat
           icon={<ShieldCheck className="size-4" aria-hidden="true" />}
-          label="Read directly from the file"
-          value={`${Math.round(stats.exactShare * 100)}%`}
+          label="Confirmed against the file"
+          value={nothingToCompare ? 'N/A' : formatConfidence(confirmed)}
           hint={
-            stats.pagesTotal
-              ? `${stats.pagesChecked} of ${stats.pagesTotal} pages cross-checked against the file's own text`
-              : 'The rest was read by AI from images'
+            nothingToCompare
+              ? 'Scan or image: the file has no text of its own to compare with'
+              : "Share of the text that matches the file's own text. Logos, images and very short headings are not compared"
           }
         />
         <Stat
@@ -171,8 +174,8 @@ function ContentTab({ blocks }: { blocks: ExtractedBlock[] }) {
     () => ({
       all: blocks.length,
       review: blocks.filter((b) => b.confidence < REVIEW_THRESHOLD).length,
-      ai: blocks.filter((b) => b.origin === 'ai').length,
-      file: blocks.filter((b) => b.origin === 'file_text').length,
+      confirmed: blocks.filter((b) => b.verified).length,
+      unconfirmed: blocks.filter((b) => !b.verified).length,
     }),
     [blocks],
   )
@@ -180,8 +183,8 @@ function ContentTab({ blocks }: { blocks: ExtractedBlock[] }) {
     () =>
       blocks.filter((b) => {
         if (filter === 'review') return b.confidence < REVIEW_THRESHOLD
-        if (filter === 'ai') return b.origin === 'ai'
-        if (filter === 'file') return b.origin === 'file_text'
+        if (filter === 'confirmed') return b.verified
+        if (filter === 'unconfirmed') return !b.verified
         return true
       }),
     [blocks, filter],
@@ -190,8 +193,8 @@ function ContentTab({ blocks }: { blocks: ExtractedBlock[] }) {
   const filters: { id: Filter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'review', label: 'Needs checking' },
-    { id: 'ai', label: 'Read by AI' },
-    { id: 'file', label: 'Read from file' },
+    { id: 'confirmed', label: 'Confirmed' },
+    { id: 'unconfirmed', label: 'Not confirmed' },
   ]
 
   return (
@@ -238,7 +241,7 @@ function BlockRow({ block }: { block: ExtractedBlock }) {
           {KIND_LABEL[block.kind]}
         </span>
         <span className="text-xs text-muted-foreground">
-          {block.origin === 'file_text' ? 'From file text' : block.verified ? 'AI, cross-checked' : 'Read by AI'}
+          {block.origin === 'file_text' ? 'From file text' : block.verified ? 'Read by AI, confirmed' : 'Read by AI, not confirmed'}
         </span>
       </div>
       <div className="min-w-0 flex-1">

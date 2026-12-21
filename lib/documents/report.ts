@@ -145,6 +145,17 @@ export const GAP_ADVICE: Record<GapKind, string> = {
   other: 'Check this against the original file.',
 }
 
+/** Share of the extracted characters that match the file's own text, 0 to 1. */
+export function confirmedShare(blocks: Pick<ExtractedBlock, 'markdown' | 'verified'>[]) {
+  let total = 0
+  let confirmed = 0
+  for (const b of blocks) {
+    total += b.markdown.length
+    if (b.verified) confirmed += b.markdown.length
+  }
+  return total > 0 ? confirmed / total : 0
+}
+
 type Weighted = Pick<ExtractedBlock, 'confidence' | 'markdown' | 'origin'>
 
 const MIN_WEIGHT = 20

@@ -13,19 +13,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { cn } from '@/lib/utils'
 
 export function AccountMenu({
   userName,
   userEmail,
   role,
-  active,
   onNavigate,
 }: {
   userName: string
   userEmail: string
   role: string
-  active: boolean
   onNavigate?: () => void
 }) {
   const router = useRouter()
@@ -35,10 +32,7 @@ export function AccountMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={pending}
-        className={cn(
-          'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-indicator data-[state=open]:bg-sidebar-accent',
-          active && 'bg-sidebar-elevated',
-        )}
+        className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-indicator data-[state=open]:bg-sidebar-accent"
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm font-medium">{userName}</span>
