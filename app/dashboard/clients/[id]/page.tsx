@@ -1,7 +1,6 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { z } from 'zod'
-import { ChevronLeft } from 'lucide-react'
+import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
 import { CaseFormDialog } from '@/components/cases/case-form-dialog'
 import { ProjectCaseGroups } from '@/components/cases/project-case-groups'
@@ -68,12 +67,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <PageHeader
-        eyebrow={
-          <Link href="/dashboard" className="inline-flex items-center gap-1 hover:text-foreground">
-            <ChevronLeft className="size-4" aria-hidden="true" />
-            Corporate client list
-          </Link>
-        }
+        eyebrow={<Breadcrumbs items={[{ label: 'Clients', href: '/dashboard' }]} />}
         title={client.legal_entity_name}
         actions={
           <>

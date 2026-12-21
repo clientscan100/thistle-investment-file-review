@@ -1,10 +1,6 @@
-'use client'
-
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
-import { FolderKanban, FolderOpen, Search, UsersRound } from 'lucide-react'
-import { Input } from '@/components/ui/input'
+import { FolderKanban, FolderOpen, Building2 } from 'lucide-react'
+import { SearchForm } from '@/components/app/search-form'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { formatDate } from '@/lib/format'
 
@@ -20,38 +16,20 @@ export type ClientRow = {
 }
 
 export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; initialQuery: string }) {
-  const router = useRouter()
-  const [query, setQuery] = useState(initialQuery)
-  const [pending, startTransition] = useTransition()
-
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    startTransition(() => router.replace(query.trim() ? `/dashboard?q=${encodeURIComponent(query.trim())}` : '/dashboard'))
-  }
-
   return (
     <div className="flex flex-col gap-4">
-      <form role="search" onSubmit={onSubmit} className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <label htmlFor="client-search" className="sr-only">
-          Search clients
-        </label>
-        <Input
-          id="client-search"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by entity, company number, contact or reference"
-          className="bg-card pl-9"
-          aria-busy={pending}
-        />
-      </form>
+      <SearchForm
+        path="/dashboard"
+        label="Search clients"
+        placeholder="Search by entity, company number, contact or reference"
+        initialQuery={initialQuery}
+      />
 
       {clients.length === 0 ? (
         <Empty className="rounded-lg border border-dashed border-border bg-card">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <UsersRound aria-hidden="true" />
+              <Building2 aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle>{initialQuery ? 'No matching clients' : 'No clients yet'}</EmptyTitle>
             <EmptyDescription>

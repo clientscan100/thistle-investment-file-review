@@ -12,6 +12,7 @@
     "@ai-sdk/gateway": "^4.0.103",
     "@radix-ui/react-alert-dialog": "^1.1.21",
     "@radix-ui/react-dialog": "^1.1.21",
+    "@radix-ui/react-dropdown-menu": "^2.3.1",
     "@radix-ui/react-label": "2.1.8",
     "@radix-ui/react-select": "2.2.6",
     "@radix-ui/react-slot": "1.2.4",

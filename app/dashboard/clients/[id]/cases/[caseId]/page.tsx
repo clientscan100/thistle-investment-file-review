@@ -1,7 +1,6 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { z } from 'zod'
-import { ChevronLeft } from 'lucide-react'
+import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
 import { CaseFormDialog } from '@/components/cases/case-form-dialog'
 import { DeleteCaseButton } from '@/components/cases/delete-case-button'
@@ -33,13 +32,15 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader
         eyebrow={
-          <Link href={`/dashboard/clients/${id}`} className="inline-flex items-center gap-1 hover:text-foreground">
-            <ChevronLeft className="size-4" aria-hidden="true" />
-            {client.legal_entity_name}
-          </Link>
+          <Breadcrumbs
+            items={[
+              { label: 'Clients', href: '/dashboard' },
+              { label: client.legal_entity_name, href: `/dashboard/clients/${id}` },
+              ...(project ? [{ label: project.project_ref, href: `/dashboard/clients/${id}` }] : []),
+            ]}
+          />
         }
         title={`Case ${kase.case_ref}`}
-        description={project ? `Project: ${project.project_ref}` : 'No project'}
         actions={
           <>
             <CaseFormDialog mode="edit" clientId={id} projects={projects ?? []} initial={kase} />

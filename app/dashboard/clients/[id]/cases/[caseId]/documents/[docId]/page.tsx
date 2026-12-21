@@ -1,7 +1,6 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { z } from 'zod'
-import { ChevronLeft } from 'lucide-react'
+import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
 import { DocumentActions } from '@/components/documents/document-actions'
 import { DocumentContent } from '@/components/documents/document-content'
@@ -30,9 +29,10 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
       .eq('case_id', caseId)
       .eq('client_id', id)
       .maybeSingle(),
-    supabase.from('cases').select('case_ref, projects(project_ref)').eq('id', caseId).eq('client_id', id).maybeSingle(),
+    supabase.from('cases').select('case_ref, clients(legal_entity_name), projects(project_ref)').eq('id', caseId).eq('client_id', id).maybeSingle(),
   ])
   if (!doc || !kase) notFound()
+  const client = kase.clients as unknown as { legal_entity_name: string } | null
   const project = kase.projects as unknown as { project_ref: string } | null
 
   const status = doc.extraction_status as ExtractionStatus
@@ -43,11 +43,14 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
     <>
       <PageHeader
         eyebrow={
-          <Link href={`/dashboard/clients/${id}/cases/${caseId}`} className="inline-flex items-center gap-1 hover:text-foreground">
-            <ChevronLeft className="size-4" aria-hidden="true" />
-            Case {kase.case_ref}
-            {project ? ` · ${project.project_ref}` : null}
-          </Link>
+          <Breadcrumbs
+            items={[
+              { label: 'Clients', href: '/dashboard' },
+              { label: client?.legal_entity_name ?? 'Client', href: `/dashboard/clients/${id}` },
+              ...(project ? [{ label: project.project_ref, href: `/dashboard/clients/${id}` }] : []),
+              { label: `Case ${kase.case_ref}`, href: `/dashboard/clients/${id}/cases/${caseId}` },
+            ]}
+          />
         }
         title={doc.name}
         description={
