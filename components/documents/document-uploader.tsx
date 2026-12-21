@@ -7,7 +7,9 @@ import { toast } from 'sonner'
 import { Spinner } from '@/components/ui/spinner'
 import { createClient } from '@/lib/supabase/client'
 import { ACCEPT_ATTRIBUTE, isAllowedMimeType, MAX_UPLOAD_BYTES } from '@/lib/documents/constants'
-import { recordUploadedDocument } from '@/app/actions/documents'
+import { isSameFileName, nextAvailableName } from '@/lib/documents/file-names'
+import { deleteDocument, recordUploadedDocument } from '@/app/actions/documents'
+import { UploadPromptDialog, type UploadChoice, type UploadPrompt } from '@/components/documents/upload-prompt-dialog'
 import { cn } from '@/lib/utils'
 
 function safeFileName(name: string) {
@@ -19,6 +21,36 @@ export function DocumentUploader({ clientId, caseId, companyId }: { clientId: st
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState<string | null>(null)
+  const [prompt, setPrompt] = useState<UploadPrompt | null>(null)
+  const [promptOpen, setPromptOpen] = useState(false)
+  const answerRef = useRef<((choice: UploadChoice) => void) | null>(null)
+  const busyRef = useRef(false)
+
+  function ask(next: UploadPrompt) {
+    setPrompt(next)
+    setPromptOpen(true)
+    return new Promise<UploadChoice>((resolve) => {
+      answerRef.current = resolve
+    })
+  }
+
+  function answer(choice: UploadChoice) {
+    setPromptOpen(false)
+    answerRef.current?.(choice)
+    answerRef.current = null
+  }
+
+  /** Browsers report a locked or changed file as a network error on upload, so read it first to tell the two apart. */
+  async function readFile(file: File) {
+    for (;;) {
+      try {
+        return await file.arrayBuffer()
+      } catch (error) {
+        console.warn('[upload] file could not be read', error)
+        if ((await ask({ kind: 'unreadable', fileName: file.name })) !== 'retry') return null
+      }
+    }
+  }
 
   async function uploadOne(file: File) {
     if (!isAllowedMimeType(file.type)) {
@@ -31,20 +63,50 @@ export function DocumentUploader({ clientId, caseId, companyId }: { clientId: st
     }
 
     setUploading(file.name)
+    const contents = await readFile(file)
+    if (!contents) return
+
     const supabase = createClient()
+    const { data: existing, error: existingError } = await supabase
+      .from('client_documents')
+      .select('id, name, size_bytes, created_at')
+      .eq('case_id', caseId)
+      .order('created_at', { ascending: false })
+    if (existingError) {
+      toast.error(`${file.name}: could not check this case for existing files. Please try again.`)
+      return
+    }
+
+    let name = file.name.slice(0, 255)
+    let replaceId: string | null = null
+    const duplicate = existing.find((d) => isSameFileName(d.name, name))
+    if (duplicate) {
+      const choice = await ask({
+        kind: 'duplicate',
+        fileName: name,
+        fileSize: file.size,
+        existingSize: duplicate.size_bytes,
+        existingDate: duplicate.created_at,
+      })
+      if (choice === 'replace') replaceId = duplicate.id
+      else if (choice === 'keep-both') name = nextAvailableName(name, existing.map((d) => d.name))
+      else return
+    }
+
     const path = `${companyId}/${clientId}/${caseId}/${crypto.randomUUID()}-${safeFileName(file.name)}`
     const { error: uploadError } = await supabase.storage
       .from('client-documents')
-      .upload(path, file, { contentType: file.type, upsert: false })
+      .upload(path, new Blob([contents], { type: file.type }), { contentType: file.type, upsert: false })
     if (uploadError) {
-      toast.error(`${file.name}: upload failed. Please try again.`)
+      console.error('[upload] failed', uploadError.message)
+      toast.error(`${file.name}: the upload did not finish. Check your connection and try again.`)
       return
     }
 
     const result = await recordUploadedDocument({
       clientId,
       caseId,
-      name: file.name.slice(0, 255),
+      name,
       storagePath: path,
       mimeType: file.type as never,
       sizeBytes: file.size,
@@ -53,6 +115,11 @@ export function DocumentUploader({ clientId, caseId, companyId }: { clientId: st
       toast.error(`${file.name}: ${result.error}`)
       return
     }
+    if (replaceId) {
+      const removed = await deleteDocument(replaceId)
+      if (removed.ok) toast.success(`${name} replaced.`)
+      else toast.error(`${name}: the new file was added, but the old one could not be removed.`)
+    }
     router.refresh()
 
     // Fire the read; the list polls for the result. Reading a long document can take a few minutes.
@@ -60,10 +127,12 @@ export function DocumentUploader({ clientId, caseId, companyId }: { clientId: st
   }
 
   async function handleFiles(files: FileList | null) {
-    if (!files?.length) return
+    if (!files?.length || busyRef.current) return
+    busyRef.current = true
     try {
       for (const file of Array.from(files).slice(0, 10)) await uploadOne(file)
     } finally {
+      busyRef.current = false
       setUploading(null)
       if (inputRef.current) inputRef.current.value = ''
     }
@@ -113,6 +182,7 @@ export function DocumentUploader({ clientId, caseId, companyId }: { clientId: st
         aria-label="Upload documents"
         onChange={(e) => void handleFiles(e.target.files)}
       />
+      <UploadPromptDialog open={promptOpen} prompt={prompt} onChoose={answer} />
     </div>
   )
 }

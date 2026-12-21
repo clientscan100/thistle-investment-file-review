@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { FolderKanban, FolderOpen, Building2 } from 'lucide-react'
 import { SearchForm } from '@/components/app/search-form'
+import { ClickableRow } from '@/components/app/clickable-row'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { formatDate } from '@/lib/format'
 
@@ -21,7 +22,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
       <SearchForm
         path="/dashboard"
         label="Search clients"
-        placeholder="Search by entity, company number, contact or reference"
+        placeholder="Search name, reference or contact"
         initialQuery={initialQuery}
       />
 
@@ -44,7 +45,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-brand-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Legal entity</th>
+                <th scope="col" className="px-4 py-3 font-medium">Client name</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Reference</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">Primary contact</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Projects</th>
@@ -54,7 +55,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
             </thead>
             <tbody className="divide-y divide-border">
               {clients.map((c) => (
-                <tr key={c.id} className="hover:bg-accent/60">
+                <ClickableRow key={c.id} href={`/dashboard/clients/${c.id}`}>
                   <td className="px-4 py-3">
                     <Link href={`/dashboard/clients/${c.id}`} className="flex flex-col font-medium text-brand hover:underline">
                       {c.name}
@@ -78,7 +79,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
                     </span>
                   </td>
                   <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">{formatDate(c.updatedAt)}</td>
-                </tr>
+                </ClickableRow>
               ))}
             </tbody>
           </table>

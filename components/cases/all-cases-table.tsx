@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { FolderOpen } from 'lucide-react'
+import { ClickableRow } from '@/components/app/clickable-row'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { formatDate } from '@/lib/format'
 
@@ -50,7 +51,7 @@ export function AllCasesTable({ cases, searching }: { cases: AllCasesRow[]; sear
         </thead>
         <tbody className="divide-y divide-border">
           {cases.map((c) => (
-            <tr key={c.id} className="hover:bg-accent/60">
+            <ClickableRow key={c.id} href={`/dashboard/clients/${c.clientId}/cases/${c.id}`}>
               <td className="px-4 py-3">
                 <Link
                   href={`/dashboard/clients/${c.clientId}/cases/${c.id}`}
@@ -67,7 +68,7 @@ export function AllCasesTable({ cases, searching }: { cases: AllCasesRow[]; sear
               <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">{c.projectRef ?? '—'}</td>
               <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">{c.documentCount}</td>
               <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">{formatDate(c.createdAt)}</td>
-            </tr>
+            </ClickableRow>
           ))}
         </tbody>
       </table>
