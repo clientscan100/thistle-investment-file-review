@@ -50,6 +50,11 @@
   --success: #059669;
   --success-foreground: oklch(1 0 0);
   --success-muted: #d1fae5;
+  /* Amber for "check this" states. --warning-foreground is dark enough for
+     text on --warning-muted (about 7:1); --warning is for dots and icons. */
+  --warning: #d97706;
+  --warning-foreground: #78350f;
+  --warning-muted: #fef3c7;
 
   /* Neutrals deliberately keep their original values. `border-border/60` is
      used ~77 times and `bg-muted` ~133 times; lightening the base tokens
@@ -161,6 +166,9 @@
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-success-muted: var(--success-muted);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-muted: var(--warning-muted);
 
   /* Sidebar utilities — these tokens existed but were never exposed to
      Tailwind, which is part of why the sidebar hardcoded its colours. */

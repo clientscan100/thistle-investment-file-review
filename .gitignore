@@ -13,3 +13,4 @@ v0_memories/
 # Client documents uploaded to the chat must never be committed
 /data/*.docx
 /data/*.doc
+.v0tmp/

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { FileText } from 'lucide-react'
+import { ConfidenceBadge } from '@/components/documents/confidence-badge'
 import { ExtractionStatusBadge, type ExtractionStatus } from '@/components/documents/extraction-status-badge'
 import { fileKindLabel } from '@/lib/documents/constants'
 import { formatBytes, formatDate } from '@/lib/format'
@@ -17,6 +18,8 @@ export type DocumentRow = {
   error: string | null
   characterCount: number
   truncated: boolean
+  confidence: number | null
+  gapCount: number
   createdAt: string
 }
 
@@ -55,8 +58,15 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
             <span className="flex shrink-0 flex-col items-end gap-1">
               <ExtractionStatusBadge status={d.status} />
               {d.status === 'done' ? (
-                <span className="text-xs text-muted-foreground">
-                  {d.characterCount.toLocaleString('en-GB')} characters{d.truncated ? ' · cut short' : ''}
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  {d.confidence !== null ? <ConfidenceBadge value={d.confidence} /> : null}
+                  {d.gapCount > 0 ? (
+                    <span className="rounded-md border border-warning/40 bg-warning-muted px-2 py-0.5 font-medium text-warning-foreground">
+                      {d.gapCount} not extracted
+                    </span>
+                  ) : d.confidence === null ? (
+                    <span>{d.characterCount.toLocaleString('en-GB')} characters</span>
+                  ) : null}
                 </span>
               ) : null}
             </span>

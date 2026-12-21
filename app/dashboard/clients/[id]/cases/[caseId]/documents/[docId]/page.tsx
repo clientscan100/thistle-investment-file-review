@@ -5,7 +5,9 @@ import { ChevronLeft } from 'lucide-react'
 import { PageHeader } from '@/components/app/page-header'
 import { DocumentActions } from '@/components/documents/document-actions'
 import { DocumentContent } from '@/components/documents/document-content'
+import { ExtractionReportView } from '@/components/documents/extraction-report-view'
 import { ExtractionStatusBadge, type ExtractionStatus } from '@/components/documents/extraction-status-badge'
+import type { ExtractionReport } from '@/lib/documents/report'
 import { requireMember } from '@/lib/auth/session'
 import { fileKindLabel } from '@/lib/documents/constants'
 import { formatBytes, formatDateTime } from '@/lib/format'
@@ -22,7 +24,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
     supabase
       .from('client_documents')
       .select(
-        'id, name, mime_type, size_bytes, extraction_status, extraction_error, content_markdown, content_truncated, extracted_at',
+        'id, name, mime_type, size_bytes, extraction_status, extraction_error, content_markdown, content_truncated, extracted_at, extraction_report',
       )
       .eq('id', docId)
       .eq('case_id', caseId)
@@ -33,6 +35,8 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   if (!doc || !kase) notFound()
 
   const status = doc.extraction_status as ExtractionStatus
+  // Documents read before the report existed have no report and fall back to plain text.
+  const report = (doc.extraction_report as ExtractionReport | null) ?? null
 
   return (
     <>
@@ -59,7 +63,11 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
             {doc.extraction_error}
           </p>
         ) : null}
-        <DocumentContent status={status} content={doc.content_markdown} truncated={doc.content_truncated} />
+        {status === 'done' && report ? (
+          <ExtractionReportView report={report} copyText={doc.content_markdown} />
+        ) : (
+          <DocumentContent status={status} content={doc.content_markdown} truncated={doc.content_truncated} />
+        )}
       </div>
     </>
   )

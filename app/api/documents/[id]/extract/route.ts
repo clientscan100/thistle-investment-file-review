@@ -1,14 +1,18 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getMembership, getRequestUser } from '@/lib/auth/session'
-import { extractContent, UserFacingError } from '@/lib/documents/extract'
+import { extractDocument, UserFacingError } from '@/lib/documents/extract'
+import { reportToMarkdown } from '@/lib/documents/report'
 import { createServiceClient } from '@/lib/supabase/server'
 
 export const maxDuration = 300
 
 const STALE_RUNNING_MS = 10 * 60 * 1000
+/** Stop starting new work well before the platform limit so the result can still be saved. */
+const TIME_BUDGET_MS = 235_000
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const startedAt = Date.now()
   const { id } = await params
   if (!z.string().uuid().safeParse(id).success) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
@@ -41,14 +45,17 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const { data: file, error: downloadError } = await service.storage.from('client-documents').download(doc.storage_path)
     if (downloadError || !file) throw new UserFacingError('The uploaded file could not be found. Please upload it again.')
 
-    const content = await extractContent(new Uint8Array(await file.arrayBuffer()), doc.mime_type)
+    const report = await extractDocument(new Uint8Array(await file.arrayBuffer()), doc.mime_type, startedAt + TIME_BUDGET_MS)
 
     await service
       .from('client_documents')
       .update({
         extraction_status: 'done',
-        content_markdown: content.markdown,
-        content_truncated: content.truncated,
+        extraction_report: report,
+        overall_confidence: report.stats.overallConfidence,
+        gap_count: report.gaps.length,
+        content_markdown: reportToMarkdown(report.blocks),
+        content_truncated: report.gaps.some((g) => g.kind === 'not_processed' && g.location === 'End of document'),
         extracted_at: new Date().toISOString(),
         extraction_error: null,
       })

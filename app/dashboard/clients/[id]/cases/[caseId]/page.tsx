@@ -21,7 +21,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     supabase.from('clients').select('legal_entity_name').eq('id', id).maybeSingle(),
     supabase
       .from('client_documents')
-      .select('id, name, mime_type, size_bytes, extraction_status, extraction_error, content_markdown, content_truncated, created_at')
+      .select('id, name, mime_type, size_bytes, extraction_status, extraction_error, content_markdown, content_truncated, created_at, overall_confidence, gap_count')
       .eq('case_id', caseId)
       .order('created_at', { ascending: false }),
   ])
@@ -68,6 +68,8 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
               error: d.extraction_error,
               characterCount: d.content_markdown?.length ?? 0,
               truncated: d.content_truncated,
+              confidence: d.overall_confidence,
+              gapCount: d.gap_count,
               createdAt: d.created_at,
             }))}
           />
