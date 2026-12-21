@@ -389,6 +389,25 @@
     }
   }
 
+  @keyframes progress-waiting {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+
+  .animate-progress-waiting {
+    animation: progress-waiting 1.8s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-progress-waiting {
+      animation: none;
+    }
+  }
+
   /* 'both' fill mode applies the 'from' keyframe state during any
      animation-delay period (backwards fill) AND holds the 'to' state
      once the animation completes (forwards fill). Without this,

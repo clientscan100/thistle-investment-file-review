@@ -7,6 +7,7 @@ import { DeleteCaseButton } from '@/components/cases/delete-case-button'
 import { DocumentsList } from '@/components/documents/documents-list'
 import { DocumentUploader } from '@/components/documents/document-uploader'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
+import type { ExtractionProgress } from '@/lib/documents/progress'
 import { isManager, requireMember } from '@/lib/auth/session'
 
 export const metadata = { title: 'Case' }
@@ -22,7 +23,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     supabase.from('projects').select('id, project_ref').eq('client_id', id).order('project_ref'),
     supabase
       .from('client_documents')
-      .select('id, name, mime_type, size_bytes, extraction_status, extraction_error, content_markdown, content_truncated, created_at, overall_confidence, gap_count')
+      .select('id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, content_markdown, content_truncated, created_at, overall_confidence, gap_count')
       .eq('case_id', caseId)
       .order('created_at', { ascending: false }),
   ])
@@ -74,6 +75,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
               mimeType: d.mime_type,
               sizeBytes: d.size_bytes,
               status: d.extraction_status as 'pending' | 'running' | 'done' | 'failed',
+              progress: d.extraction_progress as ExtractionProgress | null,
               error: d.extraction_error,
               characterCount: d.content_markdown?.length ?? 0,
               truncated: d.content_truncated,

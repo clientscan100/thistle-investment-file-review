@@ -11,6 +11,7 @@ import { ExtractionStatusBadge, type ExtractionStatus } from '@/components/docum
 import { ResultsStepper } from '@/components/documents/results-stepper'
 import { Button } from '@/components/ui/button'
 import { parseUploadedIds } from '@/lib/documents/results-link'
+import type { ExtractionProgress } from '@/lib/documents/progress'
 import type { ExtractionReport } from '@/lib/documents/report'
 import { requireMember } from '@/lib/auth/session'
 import { fileKindLabel } from '@/lib/documents/constants'
@@ -34,7 +35,7 @@ export default async function DocumentPage({
     supabase
       .from('client_documents')
       .select(
-        'id, name, mime_type, size_bytes, extraction_status, extraction_error, content_markdown, content_truncated, extracted_at, extraction_report',
+        'id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, content_markdown, content_truncated, extracted_at, extraction_report',
       )
       .eq('id', docId)
       .eq('case_id', caseId)
@@ -95,7 +96,13 @@ export default async function DocumentPage({
         {status === 'done' && report ? (
           <ExtractionReportView report={report} copyText={doc.content_markdown} />
         ) : (
-          <DocumentContent status={status} content={doc.content_markdown} truncated={doc.content_truncated} />
+          <DocumentContent
+            status={status}
+            documentName={doc.name}
+            progress={doc.extraction_progress as ExtractionProgress | null}
+            content={doc.content_markdown}
+            truncated={doc.content_truncated}
+          />
         )}
       </div>
     </>

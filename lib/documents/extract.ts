@@ -3,6 +3,7 @@ import 'server-only'
 import { extractDocx } from '@/lib/documents/extract-docx'
 import { extractPdf } from '@/lib/documents/extract-pdf'
 import { UserFacingError } from '@/lib/documents/errors'
+import type { OnProgress } from '@/lib/documents/progress'
 import {
   computeStats,
   type BlockDraft,
@@ -99,12 +100,12 @@ function finalize(draft: ExtractionDraft): ExtractionReport {
 }
 
 /** Reads an uploaded file and returns every block of content with its confidence, plus everything that could not be extracted. */
-export async function extractDocument(bytes: Uint8Array, mimeType: string, deadline: number): Promise<ExtractionReport> {
+export async function extractDocument(bytes: Uint8Array, mimeType: string, deadline: number, onProgress?: OnProgress): Promise<ExtractionReport> {
   let draft: ExtractionDraft
   try {
-    if (mimeType === 'application/pdf') draft = await extractPdf(bytes, deadline)
+    if (mimeType === 'application/pdf') draft = await extractPdf(bytes, deadline, onProgress)
     else if (mimeType.startsWith('image/')) draft = await extractImage(bytes, mimeType)
-    else if (mimeType === WORD_MIME) draft = await extractDocx(bytes, deadline)
+    else if (mimeType === WORD_MIME) draft = await extractDocx(bytes, deadline, onProgress)
     else if (mimeType === 'text/plain') draft = extractPlainText(bytes)
     else throw new UserFacingError('This file type cannot be read.')
   } catch (error) {

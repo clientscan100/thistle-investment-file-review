@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getMembership, getRequestUser } from '@/lib/auth/session'
 import { extractDocument, UserFacingError } from '@/lib/documents/extract'
+import { createProgressRecorder } from '@/lib/documents/progress-recorder'
 import { reportToMarkdown } from '@/lib/documents/report'
 import { createServiceClient } from '@/lib/supabase/server'
 
@@ -34,18 +35,23 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   // Claim the job: only one run at a time, unless a previous run has clearly died.
   const { data: claimed } = await service
     .from('client_documents')
-    .update({ extraction_status: 'running', extraction_error: null, extracted_at: new Date().toISOString() })
+    .update({ extraction_status: 'running', extraction_error: null, extraction_progress: null, extracted_at: new Date().toISOString() })
     .eq('id', id)
     .eq('company_id', membership.companyId)
     .or(`extraction_status.neq.running,extracted_at.lt.${staleBefore}`)
     .select('id')
   if (!claimed?.length) return NextResponse.json({ error: 'Already reading this document' }, { status: 409 })
 
+  const progress = createProgressRecorder((value) =>
+    service.from('client_documents').update({ extraction_progress: value }).eq('id', id).eq('extraction_status', 'running'),
+  )
+
   try {
     const { data: file, error: downloadError } = await service.storage.from('client-documents').download(doc.storage_path)
     if (downloadError || !file) throw new UserFacingError('The uploaded file could not be found. Please upload it again.')
 
-    const report = await extractDocument(new Uint8Array(await file.arrayBuffer()), doc.mime_type, startedAt + TIME_BUDGET_MS)
+    const report = await extractDocument(new Uint8Array(await file.arrayBuffer()), doc.mime_type, startedAt + TIME_BUDGET_MS, progress.record)
+    await progress.stop()
 
     await service
       .from('client_documents')
@@ -58,6 +64,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
         content_truncated: report.gaps.some((g) => g.kind === 'not_processed' && g.location === 'End of document'),
         extracted_at: new Date().toISOString(),
         extraction_error: null,
+        extraction_progress: null,
       })
       .eq('id', id)
 
@@ -65,7 +72,11 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   } catch (error) {
     const message = error instanceof UserFacingError ? error.message : 'We could not read this document. Please try again.'
     console.error('[extract] failed', id, error instanceof Error ? error.message : error)
-    await service.from('client_documents').update({ extraction_status: 'failed', extraction_error: message }).eq('id', id)
+    await progress.stop()
+    await service
+      .from('client_documents')
+      .update({ extraction_status: 'failed', extraction_error: message, extraction_progress: null })
+      .eq('id', id)
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }

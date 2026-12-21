@@ -6,6 +6,7 @@ import mammoth from 'mammoth'
 import { parse, HTMLElement, TextNode, type Node } from 'node-html-parser'
 import type { BlockDraft, BlockKind, ExtractionDraft, GapDraft } from '@/lib/documents/report'
 import { buildReference, findMissing } from '@/lib/documents/verify'
+import type { OnProgress } from '@/lib/documents/progress'
 import { mapLimit, readPages } from '@/lib/documents/vision'
 
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
@@ -225,7 +226,7 @@ function chartToMarkdown(xml: string): string | null {
 
 /* ---------- Main ---------- */
 
-export async function extractDocx(bytes: Uint8Array, deadline: number): Promise<ExtractionDraft> {
+export async function extractDocx(bytes: Uint8Array, deadline: number, onProgress?: OnProgress): Promise<ExtractionDraft> {
   const images: EmbeddedImage[] = []
   const gaps: GapDraft[] = []
 
@@ -279,6 +280,10 @@ export async function extractDocx(bytes: Uint8Array, deadline: number): Promise<
     }
   }
 
+  let imagesDone = 0
+  const reportRead = () => onProgress?.({ stage: 'reading', unit: 'image', done: imagesDone, total: jobs.length })
+  reportRead()
+
   await mapLimit(jobs, IMAGE_CONCURRENCY, async (job) => {
     const label = `Image ${unique.get(job.hash)}${job.context ? ` (after "${job.context.slice(-70).trim()}")` : ''}`
     if (Date.now() > deadline) {
@@ -314,6 +319,8 @@ export async function extractDocx(bytes: Uint8Array, deadline: number): Promise<
         gaps: [{ page: null, kind: 'image_unreadable', location: label, description: 'The AI could not read this image. Any text or figures in it were not extracted.' }],
       })
     }
+    imagesDone += 1
+    reportRead()
   })
 
   const seenImage = new Set<string>()
