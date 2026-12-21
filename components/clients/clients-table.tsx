@@ -46,7 +46,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
             <thead className="border-b border-border bg-brand-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">Client name</th>
-                <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Reference</th>
+                <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Client reference</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">Primary contact</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Projects</th>
                 <th scope="col" className="px-4 py-3 font-medium">Cases</th>
