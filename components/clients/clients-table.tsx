@@ -22,7 +22,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
       <SearchForm
         path="/dashboard"
         label="Search clients"
-        placeholder="Search by entity, company number, contact or reference"
+        placeholder="Search name, reference or contact"
         initialQuery={initialQuery}
       />
 
@@ -45,7 +45,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-brand-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Legal entity</th>
+                <th scope="col" className="px-4 py-3 font-medium">Client name</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Reference</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">Primary contact</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Projects</th>
