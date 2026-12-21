@@ -12,6 +12,20 @@ import { formatDate } from '@/lib/format'
 
 export const metadata = { title: 'Client' }
 
+function Contact({ name, email }: { name: string | null; email: string | null }) {
+  if (!name && !email) return null
+  return (
+    <span className="flex flex-col">
+      {name ? <span>{name}</span> : null}
+      {email ? (
+        <a href={`mailto:${email}`} className="text-brand hover:underline">
+          {email}
+        </a>
+      ) : null}
+    </span>
+  )
+}
+
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   if (!z.string().uuid().safeParse(id).success) notFound()
@@ -20,7 +34,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const [{ data: client }, { data: documents }] = await Promise.all([
     supabase
       .from('clients')
-      .select('id, first_name, last_name, email, phone, date_of_birth, reference, notes, created_at')
+      .select(
+        'id, legal_entity_name, registered_address, company_number, reference, primary_contact_name, primary_contact_email, secondary_contact_name, secondary_contact_email, notes, created_at',
+      )
       .eq('id', id)
       .maybeSingle(),
     supabase
@@ -31,11 +47,15 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   ])
   if (!client) notFound()
 
-  const details = [
-    { label: 'Email', value: client.email },
-    { label: 'Phone', value: client.phone },
-    { label: 'Date of birth', value: client.date_of_birth ? formatDate(client.date_of_birth) : null },
-    { label: 'Reference', value: client.reference },
+  const details: { label: string; value: React.ReactNode }[] = [
+    { label: 'Client reference number', value: client.reference },
+    { label: 'Company number', value: client.company_number },
+    {
+      label: 'Registered address',
+      value: client.registered_address ? <span className="whitespace-pre-line">{client.registered_address}</span> : null,
+    },
+    { label: 'Primary contact', value: <Contact name={client.primary_contact_name} email={client.primary_contact_email} /> },
+    { label: 'Secondary contact', value: <Contact name={client.secondary_contact_name} email={client.secondary_contact_email} /> },
     { label: 'Client since', value: formatDate(client.created_at) },
   ]
 
@@ -45,14 +65,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         eyebrow={
           <Link href="/dashboard" className="inline-flex items-center gap-1 hover:text-foreground">
             <ChevronLeft className="size-4" aria-hidden="true" />
-            Clients
+            Corporate client list
           </Link>
         }
-        title={`${client.first_name} ${client.last_name}`}
+        title={client.legal_entity_name}
         actions={
           <>
             <ClientFormDialog mode="edit" initial={client} />
-            {isManager(membership.role) ? <DeleteClientButton id={client.id} name={`${client.first_name} ${client.last_name}`} /> : null}
+            {isManager(membership.role) ? <DeleteClientButton id={client.id} name={client.legal_entity_name} /> : null}
           </>
         }
       />

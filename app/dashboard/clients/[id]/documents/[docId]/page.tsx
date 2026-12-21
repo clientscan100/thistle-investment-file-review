@@ -26,7 +26,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
       .eq('client_id', id)
       .maybeSingle(),
     supabase.from('data_point_definitions').select('key, label, category, description').order('sort_order'),
-    supabase.from('clients').select('first_name, last_name').eq('id', id).maybeSingle(),
+    supabase.from('clients').select('legal_entity_name').eq('id', id).maybeSingle(),
   ])
   if (!doc || !client) notFound()
 
@@ -38,7 +38,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
         eyebrow={
           <Link href={`/dashboard/clients/${id}`} className="inline-flex items-center gap-1 hover:text-foreground">
             <ChevronLeft className="size-4" aria-hidden="true" />
-            {client.first_name} {client.last_name}
+            {client.legal_entity_name}
           </Link>
         }
         title={doc.name}

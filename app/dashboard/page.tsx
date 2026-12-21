@@ -12,14 +12,25 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
 
   let query = supabase
     .from('clients')
-    .select('id, first_name, last_name, email, reference, date_of_birth, updated_at, client_documents(count)')
-    .order('last_name')
-    .order('first_name')
+    .select(
+      'id, legal_entity_name, company_number, reference, primary_contact_name, primary_contact_email, updated_at, client_documents(count)',
+    )
+    .order('legal_entity_name')
     .limit(500)
 
   if (term) {
     const safe = term.replace(/[%_,()\\]/g, ' ')
-    query = query.or(`first_name.ilike.%${safe}%,last_name.ilike.%${safe}%,email.ilike.%${safe}%,reference.ilike.%${safe}%`)
+    query = query.or(
+      [
+        `legal_entity_name.ilike.%${safe}%`,
+        `company_number.ilike.%${safe}%`,
+        `reference.ilike.%${safe}%`,
+        `primary_contact_name.ilike.%${safe}%`,
+        `primary_contact_email.ilike.%${safe}%`,
+        `secondary_contact_name.ilike.%${safe}%`,
+        `secondary_contact_email.ilike.%${safe}%`,
+      ].join(','),
+    )
   }
 
   const { data: clients } = await query
@@ -28,7 +39,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader
         title="Clients"
-        description="Everyone your firm holds an investment file for."
+        description="Corporate client list"
         actions={<ClientFormDialog mode="create" />}
       />
       <div className="flex flex-col gap-4 px-6 py-6 lg:px-10">
@@ -36,10 +47,10 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           initialQuery={term}
           clients={(clients ?? []).map((c) => ({
             id: c.id,
-            name: `${c.first_name} ${c.last_name}`,
-            email: c.email,
+            name: c.legal_entity_name,
+            companyNumber: c.company_number,
             reference: c.reference,
-            dateOfBirth: c.date_of_birth,
+            primaryContact: [c.primary_contact_name, c.primary_contact_email].filter(Boolean).join(' · ') || null,
             updatedAt: c.updated_at,
             documentCount: (c.client_documents as unknown as { count: number }[])?.[0]?.count ?? 0,
           }))}

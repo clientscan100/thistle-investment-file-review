@@ -11,9 +11,9 @@ import { formatDate } from '@/lib/format'
 export type ClientRow = {
   id: string
   name: string
-  email: string | null
+  companyNumber: string | null
   reference: string | null
-  dateOfBirth: string | null
+  primaryContact: string | null
   updatedAt: string
   documentCount: number
 }
@@ -40,7 +40,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name, email or reference"
+          placeholder="Search by entity, company number, contact or reference"
           className="bg-card pl-9"
           aria-busy={pending}
         />
@@ -54,7 +54,9 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
             </EmptyMedia>
             <EmptyTitle>{initialQuery ? 'No matching clients' : 'No clients yet'}</EmptyTitle>
             <EmptyDescription>
-              {initialQuery ? 'Try a different name or reference.' : 'Add your first client to start uploading their documents.'}
+              {initialQuery
+                ? 'Try a different entity name, company number or reference.'
+                : 'Add your first corporate client to start uploading their documents.'}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -63,9 +65,9 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-brand-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Client</th>
+                <th scope="col" className="px-4 py-3 font-medium">Legal entity</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Reference</th>
-                <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">Date of birth</th>
+                <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">Primary contact</th>
                 <th scope="col" className="px-4 py-3 font-medium">Documents</th>
                 <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Updated</th>
               </tr>
@@ -76,11 +78,13 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
                   <td className="px-4 py-3">
                     <Link href={`/dashboard/clients/${c.id}`} className="flex flex-col font-medium text-brand hover:underline">
                       {c.name}
-                      {c.email ? <span className="text-xs font-normal text-muted-foreground">{c.email}</span> : null}
+                      {c.companyNumber ? (
+                        <span className="font-mono text-xs font-normal text-muted-foreground">Company no. {c.companyNumber}</span>
+                      ) : null}
                     </Link>
                   </td>
                   <td className="hidden px-4 py-3 font-mono text-xs md:table-cell">{c.reference ?? '—'}</td>
-                  <td className="hidden px-4 py-3 lg:table-cell">{formatDate(c.dateOfBirth)}</td>
+                  <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">{c.primaryContact ?? '—'}</td>
                   <td className="px-4 py-3">
                     <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                       <FileText className="size-3.5" aria-hidden="true" />

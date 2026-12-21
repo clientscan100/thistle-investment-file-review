@@ -12,13 +12,20 @@ const optional = (max: number) =>
     .max(max)
     .transform((v) => (v === '' ? null : v))
 
+const optionalEmail = (label: string) =>
+  optional(254).refine((v) => v === null || z.string().email().safeParse(v).success, `Enter a valid ${label} email`)
+
 const ClientSchema = z.object({
-  first_name: z.string().trim().min(1, 'First name is required').max(100),
-  last_name: z.string().trim().min(1, 'Last name is required').max(100),
-  email: optional(254).refine((v) => v === null || z.string().email().safeParse(v).success, 'Enter a valid email'),
-  phone: optional(40),
-  date_of_birth: optional(10).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Enter a valid date'),
+  legal_entity_name: z.string().trim().min(1, 'Legal entity name is required').max(200),
+  registered_address: optional(500),
+  company_number: optional(20)
+    .transform((v) => (v === null ? null : v.toUpperCase().replace(/\s+/g, '')))
+    .refine((v) => v === null || /^[A-Z0-9]{1,20}$/.test(v), 'Company number can only contain letters and numbers'),
   reference: optional(100),
+  primary_contact_name: optional(200),
+  primary_contact_email: optionalEmail('primary contact'),
+  secondary_contact_name: optional(200),
+  secondary_contact_email: optionalEmail('secondary contact'),
   notes: optional(5000),
 })
 

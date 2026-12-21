@@ -23,12 +23,14 @@ import { createClientRecord, updateClientRecord, type ClientInput } from '@/app/
 
 type Initial = {
   id: string
-  first_name: string
-  last_name: string
-  email: string | null
-  phone: string | null
-  date_of_birth: string | null
+  legal_entity_name: string
+  registered_address: string | null
+  company_number: string | null
   reference: string | null
+  primary_contact_name: string | null
+  primary_contact_email: string | null
+  secondary_contact_name: string | null
+  secondary_contact_email: string | null
   notes: string | null
 }
 
@@ -41,14 +43,17 @@ export function ClientFormDialog({ mode, initial }: { mode: 'create' | 'edit'; i
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
+    const get = (name: string) => String(f.get(name) ?? '')
     const input: ClientInput = {
-      first_name: String(f.get('first_name') ?? ''),
-      last_name: String(f.get('last_name') ?? ''),
-      email: String(f.get('email') ?? ''),
-      phone: String(f.get('phone') ?? ''),
-      date_of_birth: String(f.get('date_of_birth') ?? ''),
-      reference: String(f.get('reference') ?? ''),
-      notes: String(f.get('notes') ?? ''),
+      legal_entity_name: get('legal_entity_name'),
+      registered_address: get('registered_address'),
+      company_number: get('company_number'),
+      reference: get('reference'),
+      primary_contact_name: get('primary_contact_name'),
+      primary_contact_email: get('primary_contact_email'),
+      secondary_contact_name: get('secondary_contact_name'),
+      secondary_contact_email: get('secondary_contact_email'),
+      notes: get('notes'),
     }
     setError(null)
     startTransition(async () => {
@@ -82,25 +87,78 @@ export function ClientFormDialog({ mode, initial }: { mode: 'create' | 'edit'; i
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{mode === 'create' ? 'Add client' : 'Edit client'}</DialogTitle>
-          <DialogDescription>Only first and last name are required.</DialogDescription>
+          <DialogTitle>{mode === 'create' ? 'Add corporate client' : 'Edit corporate client'}</DialogTitle>
+          <DialogDescription>Only the legal entity name is required.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <form onSubmit={onSubmit} className="flex flex-col gap-5">
           {error ? (
             <Alert variant="destructive" role="alert">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field id="first_name" label="First name" defaultValue={initial?.first_name} required maxLength={100} />
-            <Field id="last_name" label="Last name" defaultValue={initial?.last_name} required maxLength={100} />
-            <Field id="email" label="Email" type="email" defaultValue={initial?.email ?? undefined} maxLength={254} />
-            <Field id="phone" label="Phone" type="tel" defaultValue={initial?.phone ?? undefined} maxLength={40} />
-            <Field id="date_of_birth" label="Date of birth" type="date" defaultValue={initial?.date_of_birth ?? undefined} />
-            <Field id="reference" label="Client reference" defaultValue={initial?.reference ?? undefined} maxLength={100} />
-          </div>
+
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Entity</legend>
+            <Field
+              id="legal_entity_name"
+              label="Legal entity name"
+              defaultValue={initial?.legal_entity_name}
+              required
+              maxLength={200}
+            />
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="registered_address">Registered address</Label>
+              <Textarea
+                id="registered_address"
+                name="registered_address"
+                rows={3}
+                maxLength={500}
+                defaultValue={initial?.registered_address ?? ''}
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                id="company_number"
+                label="Company number"
+                defaultValue={initial?.company_number}
+                maxLength={20}
+                autoCapitalize="characters"
+                className="font-mono"
+              />
+              <Field id="reference" label="Client reference number" defaultValue={initial?.reference} maxLength={100} />
+            </div>
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Primary contact</legend>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field id="primary_contact_name" label="Name" defaultValue={initial?.primary_contact_name} maxLength={200} />
+              <Field
+                id="primary_contact_email"
+                label="Email"
+                type="email"
+                defaultValue={initial?.primary_contact_email}
+                maxLength={254}
+              />
+            </div>
+          </fieldset>
+
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Secondary contact</legend>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field id="secondary_contact_name" label="Name" defaultValue={initial?.secondary_contact_name} maxLength={200} />
+              <Field
+                id="secondary_contact_email"
+                label="Email"
+                type="email"
+                defaultValue={initial?.secondary_contact_email}
+                maxLength={254}
+              />
+            </div>
+          </fieldset>
+
           <div className="flex flex-col gap-2">
             <Label htmlFor="notes">Notes</Label>
             <Textarea id="notes" name="notes" rows={3} maxLength={5000} defaultValue={initial?.notes ?? ''} />
@@ -122,7 +180,7 @@ function Field({
   label,
   defaultValue,
   ...rest
-}: { id: string; label: string; defaultValue?: string | null } & React.ComponentProps<'input'>) {
+}: { id: string; label: string; defaultValue?: string | null } & Omit<React.ComponentProps<'input'>, 'defaultValue' | 'id'>) {
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
