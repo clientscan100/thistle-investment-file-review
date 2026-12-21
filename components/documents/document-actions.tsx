@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
-import { ExternalLink, RotateCw, Trash2 } from 'lucide-react'
+import { RotateCw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   AlertDialog,
@@ -17,39 +17,19 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { deleteDocument, getDocumentUrl } from '@/app/actions/documents'
+import { deleteDocument } from '@/app/actions/documents'
+import { OpenFileButton } from '@/components/documents/open-file-button'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 
 export function DocumentActions({ documentId, clientId, caseId, status }: { documentId: string; clientId: string; caseId: string; status: ExtractionStatus }) {
   const router = useRouter()
-  const [opening, startOpen] = useTransition()
   const [rereading, startReread] = useTransition()
   const [deleting, startDelete] = useTransition()
   const busy = status === 'pending' || status === 'running'
 
   return (
     <>
-      <Button
-        variant="outline"
-        disabled={opening}
-        onClick={() =>
-          startOpen(async () => {
-            const tab = window.open('', '_blank')
-            const result = await getDocumentUrl(documentId)
-            if (!result.ok) {
-              tab?.close()
-              return void toast.error(result.error)
-            }
-            if (tab) {
-              tab.opener = null
-              tab.location.href = result.data!.url
-            } else window.location.href = result.data!.url
-          })
-        }
-      >
-        {opening ? <Spinner /> : <ExternalLink aria-hidden="true" />}
-        Open file
-      </Button>
+      <OpenFileButton documentId={documentId} />
       <Button
         variant="outline"
         disabled={busy || rereading}

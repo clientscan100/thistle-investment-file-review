@@ -69,7 +69,10 @@ export async function updateClientRecord(id: string, input: ClientInput): Promis
     .update({ ...parsed.data, updated_at: new Date().toISOString() })
     .eq('id', id)
     .select('id')
-  if (error) return { ok: false, error: 'Could not save the client. Please try again.' }
+  if (error) {
+    console.error('[clients] update failed', error.message)
+    return { ok: false, error: 'Could not save the client. Please try again.' }
+  }
   if (!data?.length) return { ok: false, error: 'Client not found.' }
   revalidatePath(`/dashboard/clients/${id}`)
   revalidatePath('/dashboard')
