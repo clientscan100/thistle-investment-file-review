@@ -122,6 +122,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
                       adviceDate={adviceDate}
                       basis={item.field.period ? basis[item.field.period] : null}
                       selected={selected}
+                      fileNames={fileNames}
                       onShowSource={showSource}
                       onDecided={() => list.current?.focus({ preventScroll: true })}
                     />
