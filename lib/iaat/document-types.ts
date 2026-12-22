@@ -30,10 +30,11 @@ const NAME_PATTERNS: [RegExp, DocumentType][] = [
   [/fact.?find|\bkyc\b|\bcfr\b/i, 'fact_find'],
   [/meeting|file note|attendance/i, 'meeting_notes'],
   [/risk.*(profile|question)|attitude to risk|\batr\b/i, 'risk_questionnaire'],
-  [/illustration|\bkfi\b|key features/i, 'illustration'],
+  [/illustration|\bkfi\b/i, 'illustration'],
   [/fee agreement|fee schedule/i, 'fee_agreement'],
   [/client agreement|terms of business/i, 'client_agreement'],
-  [/research|\briy\b|performance|comparison|cashflow/i, 'research'],
+  [/key features|fact ?sheet|brochure/i, 'other'],
+  [/research|\briy\b|performance|comparison|cashflow|scatter|\bfe\b/i, 'research'],
 ]
 
 const OPENING_PATTERNS: [RegExp, DocumentType][] = [
