@@ -5,17 +5,21 @@ import { Check, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ReadingProgress } from '@/components/documents/reading-progress'
-import { useRefreshWhile } from '@/components/documents/use-refresh-while'
+import { useCaseStatus } from '@/components/cases/use-case-status'
 import type { ExtractionProgress } from '@/lib/documents/progress'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 
 export function DocumentContent({
+  caseId,
+  documentId,
   status,
   documentName,
-  progress,
+  progress: rendered,
   content,
   truncated,
 }: {
+  caseId: string
+  documentId: string
   status: ExtractionStatus
   documentName: string
   progress: ExtractionProgress | null
@@ -24,7 +28,8 @@ export function DocumentContent({
 }) {
   const [copied, setCopied] = useState(false)
   const inProgress = status === 'pending' || status === 'running'
-  useRefreshWhile(inProgress)
+  const live = useCaseStatus(caseId, inProgress, (s) => s.documents.find((d) => d.id === documentId)?.status ?? 'missing', status)
+  const progress = live?.documents.find((d) => d.id === documentId)?.progress ?? rendered
 
   if (inProgress) {
     return (

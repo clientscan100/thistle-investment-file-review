@@ -98,6 +98,8 @@ export default async function DocumentPage({
           <ExtractionReportView report={report} copyText={doc.content_markdown} documentId={doc.id} checks={parseBlockChecks(doc.block_checks)} />
         ) : (
           <DocumentContent
+            caseId={caseId}
+            documentId={doc.id}
             status={status}
             documentName={doc.name}
             progress={doc.extraction_progress as ExtractionProgress | null}

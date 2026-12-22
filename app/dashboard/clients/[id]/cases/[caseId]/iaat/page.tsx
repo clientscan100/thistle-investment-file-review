@@ -12,12 +12,12 @@ import { requireMember } from '@/lib/auth/session'
 import { formatDateTime } from '@/lib/format'
 import { suggestDocumentType, type DocumentType } from '@/lib/iaat/document-types'
 import { loadExtraction, loadReviews } from '@/lib/iaat/load'
+import { isSheetRunning } from '@/lib/iaat/running'
 import { isFromOlderVersion, type UsedDocument } from '@/lib/iaat/types'
 
 export const metadata = { title: 'Investment Advice Assessment (IAAT)' }
 
 const COVERS = 'Firm and adviser, advice details, client facts, objectives, expenditure and recommended products.'
-const STALE_RUNNING_MS = 6 * 60 * 1000
 
 type CurrentDocument = SetupDocument & { readAt: string | null }
 
@@ -40,7 +40,7 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
     supabase.from('cases').select('case_ref, clients(legal_entity_name), projects(project_ref)').eq('id', caseId).eq('client_id', id).maybeSingle(),
     supabase
       .from('client_documents')
-      .select('id, name, extraction_status, extracted_at, content_markdown, review_type, review_included')
+      .select('id, name, extraction_status, extracted_at, content_chars, content_opening, review_type, review_included')
       .eq('case_id', caseId)
       .order('created_at'),
     loadExtraction(supabase, caseId),
@@ -54,14 +54,14 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
   const documents: CurrentDocument[] = (rows ?? []).map((r) => ({
     id: r.id,
     name: r.name,
-    type: (r.review_type as DocumentType | null) ?? suggestDocumentType(r.name, r.content_markdown),
+    type: (r.review_type as DocumentType | null) ?? suggestDocumentType(r.name, r.content_opening),
     included: r.review_included,
-    ready: r.extraction_status === 'done' && Boolean(r.content_markdown),
+    ready: r.extraction_status === 'done' && (r.content_chars ?? 0) > 0,
     readAt: r.extracted_at,
   }))
   const setup: SetupDocument[] = documents.map(({ readAt: _readAt, ...d }) => d)
 
-  const running = extraction?.status === 'running' && Date.now() - Date.parse(extraction.startedAt) < STALE_RUNNING_MS
+  const running = isSheetRunning(extraction?.status, extraction?.startedAt)
   const failure = extraction?.status === 'failed' ? extraction.error : extraction?.status === 'running' && !running ? 'The last attempt did not finish. Please try again.' : null
   const result = extraction?.result ?? null
 
@@ -100,7 +100,7 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
           </p>
         ) : null}
         {running ? (
-          <FillingProgress progress={extraction?.progress ?? null} />
+          <FillingProgress caseId={caseId} progress={extraction?.progress ?? null} />
         ) : result ? (
           <>
             {isFromOlderVersion(result) ? (
