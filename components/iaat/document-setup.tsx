@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
+import type { CaseStatus } from '@/lib/cases/status'
 import { DOCUMENT_TYPE_LABEL, DOCUMENT_TYPES, type DocumentType } from '@/lib/iaat/document-types'
 
 export type SetupDocument = { id: string; name: string; type: DocumentType; included: boolean; ready: boolean }
@@ -48,7 +49,12 @@ export function DocumentSetup({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ documents: choices.map(({ id, type, included }) => ({ id, type, included })) }),
     })
-    const refreshing = setInterval(() => {
+    // Re-render once the run is recorded, so the page swaps to its progress view, which polls from then on.
+    const watching = setInterval(async () => {
+      const res = await fetch(`/api/cases/${caseId}/status`, { cache: 'no-store' }).catch(() => null)
+      const status = res?.ok ? ((await res.json()) as CaseStatus) : null
+      if (!status?.sheet?.running) return
+      clearInterval(watching)
       onStarted?.()
       router.refresh()
     }, REFRESH_MS)
@@ -61,7 +67,8 @@ export function DocumentSetup({
     } catch {
       toast.error('The connection was lost. The sheet may still be filling in.')
     } finally {
-      clearInterval(refreshing)
+      clearInterval(watching)
+      onStarted?.()
       setStarting(false)
       router.refresh()
     }

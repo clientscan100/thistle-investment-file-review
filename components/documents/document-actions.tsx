@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { deleteDocument } from '@/app/actions/documents'
 import { OpenFileButton } from '@/components/documents/open-file-button'
-import { useRefreshWhile } from '@/components/documents/use-refresh-while'
+import { useCaseStatus } from '@/components/cases/use-case-status'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 
 export function DocumentActions({ documentId, clientId, caseId, status }: { documentId: string; clientId: string; caseId: string; status: ExtractionStatus }) {
@@ -28,7 +28,7 @@ export function DocumentActions({ documentId, clientId, caseId, status }: { docu
   const [rereading, setRereading] = useState(false)
   const [deleting, startDelete] = useTransition()
   const busy = status === 'pending' || status === 'running'
-  useRefreshWhile(rereading && !busy)
+  useCaseStatus(caseId, rereading && !busy, (s) => s.documents.find((d) => d.id === documentId)?.status ?? 'missing', status)
 
   async function readAgain() {
     setRereading(true)

@@ -25,7 +25,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     supabase.from('projects').select('id, project_ref').eq('client_id', id).order('project_ref'),
     supabase
       .from('client_documents')
-      .select('id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, content_markdown, content_truncated, created_at, gap_count, block_checks, to_check:extraction_report->stats->>reviewBlocks, extracted_count:extraction_report->stats->>blocks')
+      .select('id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, content_chars, content_truncated, created_at, gap_count, block_checks, to_check:extraction_report->stats->>reviewBlocks, extracted_count:extraction_report->stats->>blocks')
       .eq('case_id', caseId)
       .order('created_at', { ascending: false }),
   ])
@@ -85,7 +85,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
               status: d.extraction_status as 'pending' | 'running' | 'done' | 'failed',
               progress: d.extraction_progress as ExtractionProgress | null,
               error: d.extraction_error,
-              characterCount: d.content_markdown?.length ?? 0,
+              characterCount: d.content_chars ?? 0,
               truncated: d.content_truncated,
               extractedCount: d.extracted_count === null || d.extracted_count === undefined ? null : Number(d.extracted_count),
               // Sections already checked by the team no longer count as waiting.

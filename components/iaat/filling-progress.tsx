@@ -1,10 +1,11 @@
 'use client'
 
-import { useRefreshWhile } from '@/components/documents/use-refresh-while'
+import { useCaseStatus } from '@/components/cases/use-case-status'
 import type { SheetProgress } from '@/lib/iaat/types'
 
-export function FillingProgress({ progress }: { progress: SheetProgress | null }) {
-  useRefreshWhile(true)
+export function FillingProgress({ caseId, progress: rendered }: { caseId: string; progress: SheetProgress | null }) {
+  const live = useCaseStatus(caseId, true, (s) => (s.sheet?.running ? 'running' : 'stopped'), 'running')
+  const progress = live?.sheet?.progress ?? rendered
   const percent = progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : null
   const label = percent === null ? 'Reading the documents' : percent >= 100 ? 'Checking the answers' : 'Answering and double-checking'
 
