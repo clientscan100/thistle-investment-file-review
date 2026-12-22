@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { FileText } from 'lucide-react'
 import { ExtractionStatusBadge, type ExtractionStatus } from '@/components/documents/extraction-status-badge'
 import { ReadingProgress } from '@/components/documents/reading-progress'
+import { DeleteDocumentButton } from '@/components/documents/delete-document-button'
 import { useCaseStatus } from '@/components/cases/use-case-status'
 import { documentStatusKey } from '@/lib/cases/status'
 import { fileKindLabel } from '@/lib/documents/constants'
@@ -40,10 +41,10 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
   return (
     <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
       {documents.map((d) => (
-        <li key={d.id}>
+        <li key={d.id} className="flex items-center hover:bg-accent/60 focus-within:bg-accent/60">
           <Link
             href={`/dashboard/clients/${clientId}/cases/${caseId}/documents/${d.id}`}
-            className="flex items-center gap-4 px-4 py-3 hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none"
+            className="flex min-w-0 flex-1 items-center gap-4 py-3 pl-4 pr-2 focus-visible:outline-none"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-brand-muted text-brand">
               <FileText className="size-4" aria-hidden="true" />
@@ -84,6 +85,13 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
               ) : null}
             </span>
           </Link>
+          <span className="shrink-0 pr-3">
+            <DeleteDocumentButton
+              documentId={d.id}
+              documentName={d.name}
+              disabled={d.status === 'pending' || d.status === 'running'}
+            />
+          </span>
         </li>
       ))}
     </ul>
