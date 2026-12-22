@@ -38,7 +38,7 @@ export function SsoSettingsForm({ initial, canEdit }: { initial: SsoState; canEd
         description={
           canEdit
             ? 'Let colleagues sign in with their Microsoft 365 work account. Your IT administrator gives consent once, then anyone with an email on your domain from your Microsoft tenant can sign in and is added as a member.'
-            : 'Only the firm owner can change Microsoft sign-in settings.'
+            : 'Only the company owner can change Microsoft sign-in settings.'
         }
         footer={
           canEdit ? (
@@ -65,7 +65,7 @@ export function SsoSettingsForm({ initial, canEdit }: { initial: SsoState; canEd
           <Label htmlFor="sso-domain">Email domain</Label>
           <Input
             id="sso-domain"
-            placeholder="yourfirm.co.uk"
+            placeholder="yourcompany.co.uk"
             value={state.domain}
             disabled={!canEdit}
             onChange={(e) => setState((s) => ({ ...s, domain: e.target.value.trim().toLowerCase() }))}

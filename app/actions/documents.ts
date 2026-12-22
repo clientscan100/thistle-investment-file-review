@@ -22,7 +22,7 @@ const RecordSchema = z.object({
   sizeBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES),
 })
 
-/** Records a file the browser has already uploaded to the firm's storage folder. */
+/** Records a file the browser has already uploaded to the company's storage folder. */
 export async function recordUploadedDocument(input: z.input<typeof RecordSchema>): Promise<ActionResult<{ id: string }>> {
   const parsed = RecordSchema.safeParse(input)
   if (!parsed.success) return { ok: false, error: 'That file cannot be uploaded.' }

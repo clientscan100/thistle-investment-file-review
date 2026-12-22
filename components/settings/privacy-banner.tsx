@@ -8,12 +8,12 @@ export function PrivacyBanner() {
       </span>
       <div className="flex flex-col gap-1">
         <h2 id="privacy-banner-title" className="flex items-center gap-1.5 text-sm font-semibold text-success">
-          Your records are private to your firm
+          Your records are private to your company
           <CircleCheck className="size-4" aria-hidden="true" />
         </h2>
         <p className="text-sm leading-relaxed text-brand">
-          Every record carries a permission check, so client information and uploaded documents are only ever visible to members of your firm, never to another
-          firm, even if someone got as far as the database itself. Documents are held in private storage and opened only through short-lived links.
+          Every record carries a permission check, so client information and uploaded documents are only ever visible to members of your company, never to another
+          company, even if someone got as far as the database itself. Documents are held in private storage and opened only through short-lived links.
         </p>
       </div>
     </section>

@@ -21,7 +21,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const membership = await getMembership()
   if (!user || !membership) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 })
 
-  // Read through the user's own client so RLS confirms the document is in their firm.
+  // Read through the user's own client so RLS confirms the document is in their company.
   const { data: doc } = await supabase
     .from('client_documents')
     .select('id, company_id, storage_path, mime_type')

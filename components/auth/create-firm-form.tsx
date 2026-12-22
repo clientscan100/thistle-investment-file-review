@@ -33,12 +33,12 @@ export function CreateFirmForm() {
         </Alert>
       ) : null}
       <div className="flex flex-col gap-2">
-        <Label htmlFor="name">Firm name</Label>
+        <Label htmlFor="name">Company name</Label>
         <Input id="name" name="name" required maxLength={200} autoComplete="organization" />
       </div>
       <Button type="submit" disabled={pending}>
         {pending ? <Spinner /> : null}
-        Create firm
+        Create company
       </Button>
       <Button
         type="button"
