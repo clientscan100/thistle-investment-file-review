@@ -12,10 +12,11 @@ import { requireMember } from '@/lib/auth/session'
 import { formatDateTime } from '@/lib/format'
 import { suggestDocumentType, type DocumentType } from '@/lib/iaat/document-types'
 import { loadExtraction, loadReviews } from '@/lib/iaat/load'
-import type { UsedDocument } from '@/lib/iaat/types'
+import { isFromOlderVersion, type UsedDocument } from '@/lib/iaat/types'
 
 export const metadata = { title: 'IAAT sheet' }
 
+const COVERS = 'Firm and adviser, advice details, client facts, objectives, expenditure and recommended products.'
 const STALE_RUNNING_MS = 6 * 60 * 1000
 
 type CurrentDocument = SetupDocument & { readAt: string | null }
@@ -80,8 +81,8 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
         title="IAAT sheet"
         description={
           result && !running
-            ? `Firm and adviser, advice details, client facts and recommended products. Filled in ${formatDateTime(extraction?.finishedAt)}.`
-            : 'Firm and adviser, advice details, client facts and recommended products.'
+            ? `${COVERS} Filled in ${formatDateTime(extraction?.finishedAt)}.`
+            : COVERS
         }
         actions={
           result && !running ? (
@@ -102,6 +103,11 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
           <FillingProgress progress={extraction?.progress ?? null} />
         ) : result ? (
           <>
+            {isFromOlderVersion(result) ? (
+              <p role="status" className="rounded-md border border-warning/40 bg-warning-muted px-4 py-3 text-sm text-warning-foreground">
+                This sheet was filled in before every section was available. Fill it in again to add the missing ones. Your decisions are kept.
+              </p>
+            ) : null}
             {documentsChanged(result.documents, documents) ? (
               <p role="status" className="rounded-md border border-warning/40 bg-warning-muted px-4 py-3 text-sm text-warning-foreground">
                 The documents in this case have changed since the sheet was filled in. Fill it in again to bring it up to date.

@@ -5,6 +5,8 @@ import { squash } from '@/lib/documents/verify'
 import { mapLimit } from '@/lib/documents/vision'
 import { askFields, askProducts, type AskContext, type RawAnswer } from '@/lib/iaat/ask'
 import { CASE_FIELDS, MAX_PRODUCTS, PRODUCT_FIELDS, productKey, type FieldDef } from '@/lib/iaat/fields'
+import { askExpenditure, resolveExpenditure, type RawExpenditure } from '@/lib/iaat/expenditure'
+import { askObjectives, resolveObjectives, type RawObjectives } from '@/lib/iaat/objectives'
 import { applyInsistentRule, applyKycRule, crossCheck, markNotNeeded, partnerNotNeeded, resolveAnswer } from '@/lib/iaat/resolve'
 import { documentsForPrompt, locateQuote, prepareDocuments, type StoredDocument } from '@/lib/iaat/sources'
 import type { Answer, IaatResult, Product, SheetProgress } from '@/lib/iaat/types'
@@ -76,29 +78,42 @@ export async function fillSheet(
 
   let done = 0
   let total = 0
-  async function askAll(groups: Group[]): Promise<void> {
-    total += groups.length
+  async function runAll(jobs: (() => Promise<void>)[]): Promise<void> {
+    total += jobs.length
     options.onProgress({ done, total })
-    await mapLimit(groups, CONCURRENCY, async (g) => {
+    await mapLimit(jobs, CONCURRENCY, async (job) => {
+      await job()
+      done += 1
+      options.onProgress({ done, total })
+    })
+  }
+  const askGroups = (groups: Group[]) =>
+    groups.map((g) => async () => {
       const product = g.product === undefined ? undefined : confirmed[g.product]
       const otherProducts = product && confirmed.filter((o) => o !== product).map((o) => o.name)
       const found = await askFields(ctx, g.fields, { product, otherProducts, secondReader: g.secondReader })
       const store = g.secondReader ? secondRaw : firstRaw
       for (const [id, answer] of found) store.set(g.product === undefined ? id : productKey(id, shown[g.product].id), answer)
-      done += 1
-      options.onProgress({ done, total })
     })
-  }
 
   const firstRaw = new Map<string, RawAnswer>()
   const secondRaw = new Map<string, RawAnswer>()
-  const caseFields = CASE_FIELDS.filter((f) => f.section !== 'partner')
-  await askAll([
-    ...toGroups(caseFields),
-    ...toGroups(caseFields.filter(isSecondRead), { secondReader: true }),
-    ...shown.flatMap((_, product) => [
-      ...toGroups(PRODUCT_FIELDS, { product }),
-      ...toGroups(PRODUCT_FIELDS.filter(isSecondRead), { product, secondReader: true }),
+  const caseFields = CASE_FIELDS.filter((f) => f.section !== 'partner' && !f.reader)
+  const objectives: RawObjectives[] = []
+  const expenditure: RawExpenditure[] = []
+  await runAll([
+    // The longest answers go first so they do not hold up the end of the run.
+    ...[0, 1].flatMap((reader) => [
+      async () => void (expenditure[reader] = await askExpenditure(ctx, reader === 1)),
+      async () => void (objectives[reader] = await askObjectives(ctx, reader === 1)),
+    ]),
+    ...askGroups([
+      ...toGroups(caseFields),
+      ...toGroups(caseFields.filter(isSecondRead), { secondReader: true }),
+      ...shown.flatMap((_, product) => [
+        ...toGroups(PRODUCT_FIELDS, { product }),
+        ...toGroups(PRODUCT_FIELDS.filter(isSecondRead), { product, secondReader: true }),
+      ]),
     ]),
   ])
 
@@ -112,11 +127,13 @@ export async function fillSheet(
   if (answers.life_basis.value === 'Single') {
     for (const f of partnerFields) answers[f.id] = partnerNotNeeded()
   } else {
-    await askAll([...toGroups(partnerFields), ...toGroups(partnerFields.filter(isSecondRead), { secondReader: true })])
+    await runAll(askGroups([...toGroups(partnerFields), ...toGroups(partnerFields.filter(isSecondRead), { secondReader: true })]))
     for (const f of partnerFields) resolve(f, f.id)
   }
   for (const p of shown) for (const f of PRODUCT_FIELDS) resolve(f, productKey(f.id, p.id))
 
+  resolveObjectives(objectives[0], objectives[1], documents, answers)
+  resolveExpenditure(expenditure[0], expenditure[1], documents, answers)
   answers.kyc_date = applyKycRule(answers.kyc_date, answers.advice_date.value, documents)
   answers.insistent = applyInsistentRule(answers.insistent, documents)
   const productIds = shown.map((p) => p.id)

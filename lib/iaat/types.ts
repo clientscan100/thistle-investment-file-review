@@ -1,5 +1,5 @@
 import type { DocumentType } from '@/lib/iaat/document-types'
-import { CASE_FIELDS, PRODUCT_FIELDS, productKey, type FieldDef } from '@/lib/iaat/fields'
+import { CASE_FIELDS, PRODUCT_FIELDS, productKey, type FieldDef, type Period, type SectionId } from '@/lib/iaat/fields'
 
 export type AnswerStatus = 'found' | 'worked_out' | 'conflict' | 'not_found' | 'unreadable' | 'not_needed'
 
@@ -101,15 +101,32 @@ function toItem(key: string, field: FieldDef, answers: Record<string, Answer>, r
   }
 }
 
+export type Basis = 'Monthly' | 'Annually'
+
+export function basisOf(caseItems: SheetItem[], period: Period): Basis | null {
+  const value = caseItems.find((i) => i.key === (period === 'current' ? 'exp_cur_basis' : 'exp_ret_basis'))?.value
+  return value === 'Monthly' || value === 'Annually' ? value : null
+}
+
+export const perText = (basis: Basis | null) => (basis === 'Monthly' ? ' a month' : basis === 'Annually' ? ' a year' : '')
+
+/** Sections this result has answers for. One filled in before a section was added does not have it. */
+export function filledSections(result: IaatResult): SectionId[] {
+  return [...new Set(CASE_FIELDS.filter((f) => f.id in result.answers).map((f) => f.section))]
+}
+
+export const isFromOlderVersion = (result: IaatResult) => filledSections(result).length < new Set(CASE_FIELDS.map((f) => f.section)).size
+
 /** Combines what was found with what the auditor decided. The screen and the Excel file both use this. */
 export function buildSheet(result: IaatResult, reviewList: Review[]): { caseItems: SheetItem[]; products: SheetProduct[] } {
   const reviews = new Map(reviewList.map((r) => [r.key, r]))
   const added = reviewList
     .filter((r) => r.decision === 'added')
     .map((r) => ({ id: r.key.slice(PRODUCT_REVIEW_PREFIX.length), name: r.value ?? 'Added product' }))
+  const sections = filledSections(result)
   const kept = result.products.filter((p) => reviews.get(productReviewKey(p.id))?.decision !== 'removed')
   return {
-    caseItems: CASE_FIELDS.map((f) => toItem(f.id, f, result.answers, reviews)),
+    caseItems: CASE_FIELDS.filter((f) => sections.includes(f.section)).map((f) => toItem(f.id, f, result.answers, reviews)),
     products: [...kept, ...added].map((p) => ({
       ...p,
       items: PRODUCT_FIELDS.map((f) => toItem(productKey(f.id, p.id), f, result.answers, reviews)),
