@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { generateText, Output } from 'ai'
+import { generateText, NoObjectGeneratedError, Output, TypeValidationError } from 'ai'
 import { z } from 'zod'
 import { AI_MODEL, GATEWAY_OPTIONS, isResidencyRoutingError, RESIDENCY_ERROR_MESSAGE } from '@/lib/ai/gateway'
 import { tolerantObject } from '@/lib/ai/structured'
@@ -14,7 +14,7 @@ export const QuoteSchema = z.object({
   quote: z.string().describe('Words copied exactly from that page, including the label and the value'),
 })
 
-const AnswersSchema = z.object({
+const StrictAnswersSchema = z.object({
   answers: z.array(
     z.object({
       id: z.string(),
@@ -31,6 +31,43 @@ const AnswersSchema = z.object({
   ),
 })
 
+function withNull(entry: unknown, keys: string[]): unknown {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry
+  const copy = { ...(entry as Record<string, unknown>) }
+  for (const key of keys) if (copy[key] === undefined) copy[key] = null
+  return copy
+}
+
+// On long answers the model sometimes leaves out an empty note, reason or page instead of sending null,
+// which used to reject the whole answer. Only missing keys are filled in; wrong types still fail.
+function fillOmittedNulls(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const root = value as Record<string, unknown>
+  if (!Array.isArray(root.answers)) return value
+  return {
+    ...root,
+    answers: root.answers.map((answer) => {
+      const a = withNull(answer, ['reason'])
+      if (!a || typeof a !== 'object' || Array.isArray(a)) return a
+      const record = a as Record<string, unknown>
+      if (record.values === undefined) record.values = []
+      if (Array.isArray(record.values)) {
+        record.values = record.values.map((v) => {
+          const filled = withNull(v, ['note'])
+          if (!filled || typeof filled !== 'object' || Array.isArray(filled)) return filled
+          const item = filled as Record<string, unknown>
+          if (item.quotes === undefined) item.quotes = []
+          if (Array.isArray(item.quotes)) item.quotes = item.quotes.map((q) => withNull(q, ['page']))
+          return item
+        })
+      }
+      return record
+    }),
+  }
+}
+
+const AnswersSchema = z.preprocess(fillOmittedNulls, StrictAnswersSchema)
+
 const ProductsSchema = z.object({
   products: z.array(
     z.object({
@@ -42,7 +79,7 @@ const ProductsSchema = z.object({
   ),
 })
 
-export type RawAnswer = z.infer<typeof AnswersSchema>['answers'][number]
+export type RawAnswer = z.infer<typeof StrictAnswersSchema>['answers'][number]
 export type RawProduct = z.infer<typeof ProductsSchema>['products'][number]
 
 const RULES = `You extract facts from a UK financial adviser's client file for an independent audit. An auditor relies on your answers, so a wrong answer is far worse than a missing one. Work only from the documents provided.
@@ -59,12 +96,30 @@ Rules:
 
 export const SECOND_READER = `You are the second reader. Someone else is answering the same questions separately, and your answers will be compared with theirs. Answer from the documents alone.`
 
-const ATTEMPTS = 2
+const ATTEMPTS = 3
 const MAX_OUTPUT_TOKENS = 24_000
+
+// Logs where an answer broke, never the answer itself: the model's text and the rejected values hold client data.
+function describeFailure(error: unknown): Record<string, unknown> {
+  if (!NoObjectGeneratedError.isInstance(error)) {
+    return { error: error instanceof Error ? error.name : typeof error }
+  }
+  const detail: Record<string, unknown> = { error: 'NoObjectGeneratedError', finishReason: error.finishReason }
+  const cause = error.cause
+  if (TypeValidationError.isInstance(cause) && cause.cause instanceof z.ZodError) {
+    detail.issues = cause.cause.issues.slice(0, 10).map((issue) => ({
+      path: issue.path.join('.'),
+      code: issue.code,
+    }))
+  } else if (cause) {
+    detail.cause = cause instanceof Error ? cause.name : typeof cause
+  }
+  return detail
+}
 
 export type AskContext = { documents: string; client: string; signal: AbortSignal }
 
-export async function ask<T>(ctx: AskContext, question: string, schema: z.ZodType<T>, label: string): Promise<T> {
+export async function ask<T>(ctx: AskContext, question: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, label: string): Promise<T> {
   let lastError: unknown
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
     try {
@@ -97,6 +152,7 @@ export async function ask<T>(ctx: AskContext, question: string, schema: z.ZodTyp
     } catch (error) {
       if (isResidencyRoutingError(error)) throw new UserFacingError(RESIDENCY_ERROR_MESSAGE)
       if (ctx.signal.aborted) throw new UserFacingError('Filling in the sheet took too long. Leave out any documents that are not needed and try again.')
+      console.warn('[iaat] attempt failed', label, { attempt: attempt + 1, of: ATTEMPTS, ...describeFailure(error) })
       lastError = error
     }
   }
