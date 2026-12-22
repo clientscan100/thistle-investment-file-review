@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { BrandMark, ThistleLogo } from '@/components/app/brand-mark'
+import { ThistleLogo } from '@/components/app/brand-mark'
 import { CookieSettingsButton } from '@/components/common/cookie-settings-button'
 import { DemoVideo } from '@/components/home/demo-video'
 import { Button } from '@/components/ui/button'
@@ -28,8 +28,9 @@ export default async function Home() {
     <div className="flex min-h-dvh flex-col bg-background">
       <header className="bg-brand text-brand-foreground">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-4">
-          <span className="flex items-center gap-3">
-            <BrandMark />
+          <span className="flex items-center gap-3 sm:gap-4">
+            <ThistleLogo variant="light" className="w-28 sm:w-36" />
+            <span aria-hidden="true" className="h-8 w-px bg-brand-foreground/30" />
             <span className="font-serif text-xl font-semibold">FileTrace</span>
           </span>
           <Button asChild variant="secondary">
