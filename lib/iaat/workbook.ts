@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import JSZip from 'jszip'
 import type { FieldDef } from '@/lib/iaat/fields'
-import { SECTION_TITLE } from '@/lib/iaat/fields'
+import { EXISTING_COUNT_CELL, existingId, MAX_EXISTING, SECTION_TITLE } from '@/lib/iaat/fields'
 import {
   basisOf,
   buildSheet,
@@ -42,6 +42,7 @@ const EXAMPLE_CELLS = [
   'Y7', 'Y8', 'Y14', 'Y15', 'Y19', 'G9', 'G10', 'U67', 'U68', 'U69',
   ...range('G', 18, 27), 'G37', ...range('G', 40, 54), 'G62', 'G63', ...range('G', 67, 71), ...range('G', 79, 88),
   'G94', 'G95', 'G100', 'G103', ...range('G', 120, 151), ...range('G', 179, 201), ...range('O', 17, 201),
+  ...range('Y', 120, 143), 'G156', ...range('G', 159, 170), ...['L', 'Q', 'V', 'AA'].flatMap((column) => range(column, 159, 170)),
 ]
 
 const STYLE = { heading: '499', header: '497', body: '498' }
@@ -50,7 +51,7 @@ const LINE_HEIGHT = 15
 /** The most Excel allows. */
 const MAX_ROW_HEIGHT = 409
 /** Rows where text can run to several lines, with roughly how many characters fit across their merged cells. */
-const LONG_TEXT_ROWS: Record<number, number> = { 67: 200, 68: 200, 69: 200, 70: 200, 71: 200, 73: 260 }
+const LONG_TEXT_ROWS: Record<number, number> = { 67: 200, 68: 200, 69: 200, 70: 200, 71: 200, 73: 260, 84: 260, 94: 260, 124: 260, 144: 260, 151: 260, 168: 40 }
 const EXPENDITURE_COMMENTS = { cell: 'G114', row: 114, charactersPerLine: 260 }
 
 function range(column: string, from: number, to: number) {
@@ -155,7 +156,7 @@ function shortSource(item: SheetItem): string {
 function cellFor(field: FieldDef, basis: Basis | null): { value: string; source: string | null } | null {
   if (field.commentLabel) return { value: EXPENDITURE_COMMENTS.cell, source: null }
   if (field.column) return { value: `${field.column.value}${field.row}`, source: field.column.source && `${field.column.source}${field.row}` }
-  const right = field.section === 'firm' || field.section === 'partner' || field.section === 'retirement'
+  const right = field.section === 'firm' || field.section === 'partner' || field.section === 'retirement' || field.section === 'partner_finances'
   if (field.annualRow) {
     if (!basis) return null
     const row = basis === 'Annually' ? field.annualRow : field.row
@@ -321,6 +322,10 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
     if (note) notes.push({ ref: cell.value, text: field.commentLabel ? `${field.commentLabel}\n${note}` : note })
   }
   for (const [ref, sources] of caseSources) sheet.text(ref, [...sources].join('; '))
+  const existingFound = Array.from({ length: MAX_EXISTING }, (_, i) => i + 1).filter((slot) =>
+    caseItems.some((i) => (i.field.id === existingId(slot, 'provider') || i.field.id === existingId(slot, 'type')) && i.value !== null),
+  ).length
+  if (existingFound) sheet.number(EXISTING_COUNT_CELL, existingFound)
   if (comments.length) {
     const text = comments.join('\n')
     sheet.text(EXPENDITURE_COMMENTS.cell, text)

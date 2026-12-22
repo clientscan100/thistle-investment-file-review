@@ -1,7 +1,7 @@
 import 'server-only'
 
 import type { RawAnswer } from '@/lib/iaat/ask'
-import { DEPENDS_ON, MAX_OBJECTIVES, productKey, type FieldDef } from '@/lib/iaat/fields'
+import { CASE_DEPENDS_ON, DEPENDS_ON, MAX_OBJECTIVES, productKey, type FieldDef } from '@/lib/iaat/fields'
 import { locateQuote, type SourceDocument } from '@/lib/iaat/sources'
 import { formatSource, type Answer, type Candidate, type Evidence } from '@/lib/iaat/types'
 import { ageOn, displayValue, isOffList, normaliseValue, quoteStates, sameValue } from '@/lib/iaat/values'
@@ -151,6 +151,26 @@ export function applyInsistentRule(answer: Answer, documents: SourceDocument[]):
   return { ...blankAnswer('worked_out', 'Not mentioned in any document.'), value: 'No' }
 }
 
+/**
+ * A Risk Profile Questionnaire on file means a tool was used, and the tool's name is the file's name
+ * (the sheet's own note for these rows). Without one, the answers found in the documents stand.
+ */
+export function applyRiskToolRule(answers: Record<string, Answer>, documents: SourceDocument[]) {
+  const questionnaire = documents.find((d) => d.type === 'risk_questionnaire')
+  if (!questionnaire) return
+  const name = questionnaire.name.replace(/\.[a-z0-9]+$/i, '')
+  const reason = 'A Risk Profile Questionnaire is on file.'
+  for (const [tool, toolName] of [
+    ['risk_tool', 'risk_tool_name'],
+    ['capacity_tool', 'capacity_tool_name'],
+  ]) {
+    if (answers[tool]?.value !== 'No') answers[tool] = { ...blankAnswer('worked_out', reason), value: 'Yes' }
+    if (answers[tool].value === 'Yes' && answers[toolName]?.value === null) {
+      answers[toolName] = { ...blankAnswer('worked_out', `Taken from the name of the Risk Profile Questionnaire file. ${reason}`), value: name }
+    }
+  }
+}
+
 /* ---------- Cross-checks between answers ---------- */
 
 const MIN_ADVICE_DATE = '2018-01-03'
@@ -211,6 +231,24 @@ export function crossCheck(answers: Record<string, Answer>, productIds: string[]
     if (advice && needed?.value && needed.value < advice) warn(needed, 'This is before the date of advice.')
   }
 
+  const mortgageEnd = answers.fin_mortgage_end
+  if (advice && mortgageEnd?.value && mortgageEnd.value < advice) warn(mortgageEnd, 'This is before the date of advice.')
+  for (const prefix of ['fin', 'pfin']) {
+    const date = answers[`${prefix}_state_pension_date`]
+    const dob = answers[prefix === 'fin' ? 'client_dob' : 'partner_dob']?.value
+    if (date?.value && dob) {
+      const age = ageOn(dob, date.value)
+      if (age < 55 || age > 75) warn(date, `This would make them ${age} at their state pension date. Check it.`)
+    }
+  }
+  for (let slot = 1; slot <= 5; slot += 1) {
+    const fund = numberOf(answers[`ex${slot}_fund_value`])
+    const transfer = numberOf(answers[`ex${slot}_transfer_value`])
+    if (fund && transfer && Math.abs(fund - transfer) / Math.max(fund, transfer) > 0.5) {
+      warn(answers[`ex${slot}_transfer_value`], `The transfer value is very different from the fund value of ${gbp(fund)}. Check both.`)
+    }
+  }
+
   for (const id of productIds) checkRepeatedCosts(answers, id)
 
   const lumps = productIds.map((id) => numberOf(answers[productKey('p_lump', id)]))
@@ -236,6 +274,13 @@ export function markNotNeeded(answers: Record<string, Answer>, productIds: strin
       if (answers[productKey(parent, id)]?.value === 'No' && answers[childKey]?.value === null) {
         answers[childKey] = blankAnswer('not_needed', 'The question above was answered "No".')
       }
+    }
+  }
+  for (const [child, parent] of Object.entries(CASE_DEPENDS_ON)) {
+    const parentValue = answers[parent]?.value
+    const noAnswer = parent === 'fin_mortgage' ? parentValue === '0' : parentValue === 'No'
+    if (noAnswer && answers[child]?.value === null) {
+      answers[child] = blankAnswer('not_needed', parent === 'fin_mortgage' ? 'There is no mortgage.' : 'The question above was answered "No".')
     }
   }
   for (const who of ['client', 'partner']) {

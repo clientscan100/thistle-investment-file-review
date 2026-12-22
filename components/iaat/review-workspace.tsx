@@ -12,7 +12,20 @@ import { cn } from '@/lib/utils'
 type Filter = 'decide' | 'unchecked' | 'all'
 
 const WIDE_SCREEN = '(min-width: 1024px)'
-const CASE_SECTIONS: SectionId[] = ['firm', 'advice', 'client', 'partner', 'objectives', 'expenditure', 'retirement']
+const CASE_SECTIONS: SectionId[] = [
+  'firm',
+  'advice',
+  'client',
+  'partner',
+  'objectives',
+  'risk',
+  'knowledge',
+  'expenditure',
+  'retirement',
+  'finances',
+  'partner_finances',
+  'existing',
+]
 
 type Group = { id: string; title: string; productId?: string; items: SheetItem[] }
 
