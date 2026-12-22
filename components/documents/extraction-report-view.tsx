@@ -28,7 +28,7 @@ type Filter = 'all' | 'review' | CheckStatus
 type CheckedBlock = ExtractedBlock & { check: CheckStatus }
 
 const CHECK_LABEL: Record<CheckStatus, string> = {
-  matched: 'Double-checked',
+  matched: "Matches the file's own text",
   mismatched: "Didn't fully match",
   not_compared: "Couldn't be compared",
 }
@@ -99,20 +99,20 @@ export function ExtractionReportView({ report, copyText }: { report: ExtractionR
         </div>
         <Stat
           icon={<ShieldCheck className="size-4" aria-hidden="true" />}
-          label="Double-checked"
+          label="Matches the file's own text"
           value={nothingToCompare ? 'N/A' : `${matched.toLocaleString('en-GB')} of ${blocks.length.toLocaleString('en-GB')}`}
           hint={
             nothingToCompare
               ? 'Scan or image: the file has no text of its own to compare with'
               : matched === blocks.length
-                ? "Every section matched the file's own text"
-                : "Sections that matched the file's own text. The rest aren't necessarily wrong"
+                ? 'Every section matched'
+                : "Sections that matched. The rest aren't necessarily wrong"
           }
           info={
-            <InfoTip label="About double-checked sections">
+            <InfoTip label="About sections that match the file's own text">
               <p>Many files hold selectable text as well as what you see on the page. FileTrace compares each section it read with that text.</p>
               <p>
-                <strong>Double-checked:</strong> the words and numbers matched.
+                <strong>Matches the file&apos;s own text:</strong> the words and numbers matched.
               </p>
               <p>
                 <strong>Didn&apos;t fully match:</strong> some words or numbers were different. Compare these with the original.
