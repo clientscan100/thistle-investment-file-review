@@ -55,13 +55,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const details: { label: string; value: React.ReactNode }[] = [
     { label: 'Client reference number', value: client.reference },
     { label: 'Company number', value: client.company_number },
+    { label: 'Client since', value: formatDate(client.created_at) },
     {
       label: 'Registered address',
       value: client.registered_address ? <span className="whitespace-pre-line">{client.registered_address}</span> : null,
     },
     { label: 'Primary contact', value: contact(client.primary_contact_name, client.primary_contact_email) },
     { label: 'Secondary contact', value: contact(client.secondary_contact_name, client.secondary_contact_email) },
-    { label: 'Client since', value: formatDate(client.created_at) },
   ]
 
   return (
@@ -76,23 +76,23 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           </>
         }
       />
-      <div className="flex flex-col gap-8 px-6 py-6 lg:flex-row lg:items-start lg:px-10">
-        <section aria-labelledby="details-heading" className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5 lg:w-80 lg:shrink-0">
+      <div className="flex flex-col gap-8 px-6 py-6 lg:px-10">
+        <section aria-labelledby="details-heading" className="flex flex-col gap-5 rounded-lg border border-border bg-card p-5 sm:p-6">
           <h2 id="details-heading" className="font-serif text-lg font-semibold text-brand">
-            Details
+            Client details
           </h2>
-          <dl className="flex flex-col gap-3 text-sm">
+          <dl className="grid gap-x-8 gap-y-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
             {details.map((d) => (
-              <div key={d.label} className="flex flex-col gap-0.5">
-                <dt className="text-xs uppercase tracking-wide text-muted-foreground">{d.label}</dt>
-                <dd className="break-words">{d.value || '—'}</dd>
+              <div key={d.label} className="flex min-w-0 flex-col gap-1">
+                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{d.label}</dt>
+                <dd className="break-words leading-relaxed">{d.value || <span className="text-muted-foreground">Not provided</span>}</dd>
               </div>
             ))}
           </dl>
           {client.notes ? (
-            <div className="flex flex-col gap-1 border-t border-border pt-4 text-sm">
-              <h3 className="text-xs uppercase tracking-wide text-muted-foreground">Notes</h3>
-              <p className="whitespace-pre-wrap leading-relaxed">{client.notes}</p>
+            <div className="flex flex-col gap-1 border-t border-border pt-5 text-sm">
+              <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Notes</h3>
+              <p className="max-w-3xl whitespace-pre-wrap leading-relaxed">{client.notes}</p>
             </div>
           ) : null}
         </section>
