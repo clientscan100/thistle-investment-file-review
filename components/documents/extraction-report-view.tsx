@@ -102,7 +102,7 @@ export function ExtractionReportView({ report, copyText }: { report: ExtractionR
         />
       </section>
 
-      <Tabs defaultValue={stats.gaps > 0 ? 'gaps' : 'content'}>
+      <Tabs defaultValue="content">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList variant="line" aria-label="Extraction results">
             <TabsTrigger value="content">Extracted content</TabsTrigger>
