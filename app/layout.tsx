@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import { Toaster } from '@/components/ui/sonner'
+import { SITE_URL } from '@/lib/site'
 import './globals.css'
 
 const sourceSerif4 = localFont({
@@ -22,6 +23,7 @@ const inter = localFont({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'FileTrace | Investment File Review',
     template: '%s | FileTrace',
