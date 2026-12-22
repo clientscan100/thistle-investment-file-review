@@ -22,6 +22,7 @@ export function AnswerRow({
   adviceDate,
   basis,
   selected,
+  fileNames,
   onShowSource,
   onDecided,
 }: {
@@ -31,6 +32,7 @@ export function AnswerRow({
   /** Whether this amount is monthly or annual. Null when that does not apply or is not known. */
   basis: Basis | null
   selected: Evidence | null
+  fileNames: Map<string, string>
   onShowSource: (evidence: Evidence) => void
   onDecided: () => void
 }) {
@@ -95,7 +97,7 @@ export function AnswerRow({
               The documents now give {foundText ? `"${foundText}"` : 'no answer'}, which is different from when this was decided.
             </p>
           ) : null}
-          {current ? <Sources candidate={current} selected={selected} onShowSource={onShowSource} /> : null}
+          {current ? <Sources candidate={current} selected={selected} fileNames={fileNames} onShowSource={onShowSource} /> : null}
 
           {others.length ? (
             <div className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning-muted/50 p-3">
@@ -104,7 +106,7 @@ export function AnswerRow({
                 {others.map((c) => (
                   <li key={c.value} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <span className="text-sm font-medium">{show(c.value)}</span>
-                    <Sources candidate={c} selected={selected} onShowSource={onShowSource} />
+                    <Sources candidate={c} selected={selected} fileNames={fileNames} onShowSource={onShowSource} />
                     {review ? null : (
                       <Button size="sm" variant="outline" className="ml-auto" disabled={pending} onClick={() => accept(c.value)}>
                         Use this<span className="sr-only"> answer: {show(c.value)}</span>
@@ -154,25 +156,47 @@ export function AnswerRow({
   )
 }
 
-function Sources({ candidate, selected, onShowSource }: { candidate: Candidate; selected: Evidence | null; onShowSource: (evidence: Evidence) => void }) {
+function Sources({
+  candidate,
+  selected,
+  fileNames,
+  onShowSource,
+}: {
+  candidate: Candidate
+  selected: Evidence | null
+  fileNames: Map<string, string>
+  onShowSource: (evidence: Evidence) => void
+}) {
   const unique = candidate.evidence.filter((e, i, all) => all.findIndex((o) => o.documentId === e.documentId && o.page === e.page) === i)
   return (
-    <span className="flex flex-wrap gap-1.5">
-      {unique.map((e) => (
-        <button
-          key={`${e.documentId}-${e.page}`}
-          type="button"
-          aria-pressed={selected === e}
-          onClick={() => onShowSource(e)}
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-            selected === e && 'border-primary bg-accent',
-          )}
-        >
-          <FileText className="size-3.5" aria-hidden="true" />
-          {formatSource(e)}
-        </button>
-      ))}
+    <span className="flex min-w-0 max-w-full flex-wrap gap-1.5">
+      {unique.map((e) => {
+        const fileName = fileNames.get(e.documentId)
+        return (
+          <button
+            key={`${e.documentId}-${e.page}`}
+            type="button"
+            aria-pressed={selected === e}
+            title={fileName ? `${formatSource(e)} in ${fileName}` : undefined}
+            onClick={() => onShowSource(e)}
+            className={cn(
+              'inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+              selected === e && 'border-primary bg-accent',
+            )}
+          >
+            <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="shrink-0">{formatSource(e)}</span>
+            {fileName ? (
+              <>
+                <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+                  ·
+                </span>
+                <span className="min-w-0 truncate font-normal text-muted-foreground">{fileName}</span>
+              </>
+            ) : null}
+          </button>
+        )
+      })}
     </span>
   )
 }
