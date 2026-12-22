@@ -1,7 +1,9 @@
 import 'server-only'
 
 import { PDFDocument } from 'pdf-lib'
-import { analysePdf, pageText, type PageAnalysis, type TextLine } from '@/lib/documents/pdf-text'
+import { getDocumentProxy, getMeta } from 'unpdf'
+import { analysePdf, pageText, renderPdfPageAsImage, type PageAnalysis, type TextLine } from '@/lib/documents/pdf-text'
+import { UserFacingError } from '@/lib/documents/errors'
 import type { OnProgress } from '@/lib/documents/progress'
 import type { BlockDraft, BlockKind, ExtractionDraft, GapDraft, PageSummary } from '@/lib/documents/report'
 import { findMissingCells } from '@/lib/documents/verify'
@@ -18,6 +20,26 @@ async function subPdf(source: PDFDocument, indices: number[]): Promise<Uint8Arra
   const pages = await out.copyPages(source, indices)
   pages.forEach((p) => out.addPage(p))
   return out.save()
+}
+
+type PdfJsDocument = Awaited<ReturnType<typeof getDocumentProxy>>
+type ReaderFile = { data: Uint8Array; mediaType: string }
+
+async function filesForChunk(source: PDFDocument | null, pdf: PdfJsDocument | null, pages: number[]): Promise<ReaderFile[]> {
+  if (source) {
+    try {
+      return [{ data: await subPdf(source, pages.map((page) => page - 1)), mediaType: 'application/pdf' }]
+    } catch (error) {
+      console.warn('[extract] pdf-lib could not split pages; rendering with PDF.js', error instanceof Error ? error.message : error)
+    }
+  }
+  if (!pdf) throw new UserFacingError('This PDF could not be opened. If it is password-protected, remove the password and try again.')
+
+  const files: ReaderFile[] = []
+  for (const page of pages) {
+    files.push({ data: await renderPdfPageAsImage(pdf, page), mediaType: 'image/png' })
+  }
+  return files
 }
 
 function describeRange(pages: number[]) {
@@ -144,20 +166,36 @@ function ungroupedBlocks(analysis: PageAnalysis): BlockDraft[] {
 }
 
 export async function extractPdf(bytes: Uint8Array, deadline: number, onProgress?: OnProgress): Promise<ExtractionDraft> {
+  let pdf: PdfJsDocument | null = null
   let analysis: PageAnalysis[] | null = null
   try {
-    analysis = await analysePdf(bytes)
+    pdf = await getDocumentProxy(new Uint8Array(bytes))
+    analysis = await analysePdf(bytes, pdf)
   } catch (error) {
     console.warn('[extract] could not read the text layer', error instanceof Error ? error.message : error)
   }
 
-  let source: PDFDocument | null = null
-  try {
-    source = await PDFDocument.load(new Uint8Array(bytes), { ignoreEncryption: true, updateMetadata: false })
-  } catch (error) {
-    console.warn('[extract] pdf-lib could not open the file', error instanceof Error ? error.message : error)
+  let encrypted = false
+  if (pdf) {
+    try {
+      encrypted = Boolean((await getMeta(pdf)).info.EncryptFilterName)
+    } catch (error) {
+      console.warn('[extract] could not inspect PDF encryption', error instanceof Error ? error.message : error)
+    }
   }
-  const pageCount = source?.getPageCount() ?? analysis?.length ?? 0
+
+  let source: PDFDocument | null = null
+  if (!encrypted) {
+    try {
+      source = await PDFDocument.load(new Uint8Array(bytes), { ignoreEncryption: true, updateMetadata: false })
+    } catch (error) {
+      console.warn('[extract] pdf-lib could not open the file', error instanceof Error ? error.message : error)
+    }
+  }
+  const pageCount = source?.getPageCount() ?? pdf?.numPages ?? analysis?.length ?? 0
+  if (!source && !pdf) {
+    throw new UserFacingError('This PDF could not be opened. If it is password-protected, remove the password and try again.')
+  }
 
   const byPage = new Map<number, PageAnalysis>()
   for (let page = 1; page <= pageCount; page += 1) {
@@ -186,12 +224,11 @@ export async function extractPdf(bytes: Uint8Array, deadline: number, onProgress
       return
     }
 
-    const data = source ? await subPdf(source, chunk.pages.map((p) => p - 1)) : new Uint8Array(bytes)
-
     if (chunk.type === 'digital') {
       let grouped: Awaited<ReturnType<typeof readSections>> | null = null
       try {
-        grouped = await readSections({ data }, chunk.pages.map((p) => ({ lines: byPage.get(p)!.lines })))
+        const files = await filesForChunk(source, pdf, chunk.pages)
+        grouped = await readSections(files, chunk.pages.map((p) => ({ lines: byPage.get(p)!.lines })))
       } catch (error) {
         console.error('[extract] grouping failed', chunk.pages[0], error instanceof Error ? error.message : error)
       }
@@ -203,7 +240,8 @@ export async function extractPdf(bytes: Uint8Array, deadline: number, onProgress
       })
     } else {
       try {
-        const pages = await readPages({ data, mediaType: 'application/pdf' }, { pageCount: chunk.pages.length })
+        const files = await filesForChunk(source, pdf, chunk.pages)
+        const pages = await readPages(files, { pageCount: chunk.pages.length })
         for (const p of pages) {
           const page = chunk.pages[Math.min(Math.max(p.page, 1), chunk.pages.length) - 1]
           const blocks: BlockDraft[] = p.blocks.map((b) => ({
@@ -223,6 +261,7 @@ export async function extractPdf(bytes: Uint8Array, deadline: number, onProgress
         }
       } catch (error) {
         console.error('[extract] pages failed', chunk.pages[0], error instanceof Error ? error.message : error)
+        if (error instanceof UserFacingError) throw error
         gaps.push({ page: chunk.pages[0], kind: 'not_processed', location: range, description: 'The AI could not read these pages. Use Read again to retry.' })
         chunk.pages.forEach((p) => handled.add(p))
       }

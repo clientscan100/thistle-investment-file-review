@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ['mammoth'],
+  serverExternalPackages: ['mammoth', '@napi-rs/canvas'],
   // The export route reads the workbook from disk, which the build cannot see for itself.
   outputFileTracingIncludes: { '/api/cases/[caseId]/iaat/export': ['./lib/iaat/template.xlsx'] },
   experimental: {
