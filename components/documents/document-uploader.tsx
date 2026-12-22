@@ -14,6 +14,8 @@ import { UploadPromptDialog, type UploadChoice, type UploadPrompt } from '@/comp
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 import { cn } from '@/lib/utils'
 
+const MAX_FILES_PER_DROP = 25
+
 function safeFileName(name: string) {
   return name.normalize('NFKD').replace(/[^\w.-]+/g, '_').slice(-120) || 'document'
 }
@@ -154,7 +156,15 @@ export function DocumentUploader({
     if (!files?.length || busyRef.current) return
     busyRef.current = true
     try {
-      for (const file of Array.from(files).slice(0, 10)) await uploadOne(file)
+      const all = Array.from(files)
+      const skipped = all.slice(MAX_FILES_PER_DROP)
+      if (skipped.length > 0) {
+        toast.error(
+          `Up to ${MAX_FILES_PER_DROP} files at a time. Not uploaded: ${skipped.map((f) => f.name).join(', ')}. Drop them again once these have uploaded.`,
+          { duration: 15000 },
+        )
+      }
+      for (const file of all.slice(0, MAX_FILES_PER_DROP)) await uploadOne(file)
     } finally {
       busyRef.current = false
       setUploading(null)
