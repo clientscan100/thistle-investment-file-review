@@ -48,17 +48,23 @@ export function CaseFormDialog({
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [projectChoice, setProjectChoice] = useState(initialProject)
+  const [refLength, setRefLength] = useState(initial?.case_ref.length ?? 0)
   const [pending, startTransition] = useTransition()
+  const refTooLong = refLength > CASE_REF_MAX_LENGTH
 
   function onOpenChange(next: boolean) {
     setOpen(next)
     setError(null)
-    if (next) setProjectChoice(initialProject)
+    if (next) {
+      setProjectChoice(initialProject)
+      setRefLength(initial?.case_ref.length ?? 0)
+    }
   }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
+    if (refTooLong) return
     const newProjectRef = String(f.get('new_project_ref') ?? '').trim()
     if (projectChoice === NEW_PROJECT && !newProjectRef) return setError('Enter a reference for the new project.')
     const input = {
@@ -121,14 +127,21 @@ export function CaseFormDialog({
               id="case_ref"
               name="case_ref"
               required
-              maxLength={CASE_REF_MAX_LENGTH}
               defaultValue={initial?.case_ref ?? ''}
+              onChange={(e) => setRefLength(e.currentTarget.value.length)}
               autoComplete="off"
               className="font-mono"
+              aria-invalid={refTooLong || undefined}
               aria-describedby="case_ref_hint"
             />
-            <p id="case_ref_hint" className="text-xs text-muted-foreground">
-              Up to {CASE_REF_MAX_LENGTH} characters.
+            <p
+              id="case_ref_hint"
+              aria-live="polite"
+              className={refTooLong ? 'text-xs font-medium text-destructive' : 'text-xs text-muted-foreground'}
+            >
+              {refTooLong
+                ? `Too long: ${refLength} characters. Shorten it to ${CASE_REF_MAX_LENGTH} or fewer to save.`
+                : `Up to ${CASE_REF_MAX_LENGTH} characters.`}
             </p>
           </div>
           <div className="flex flex-col gap-2">
@@ -156,7 +169,7 @@ export function CaseFormDialog({
             </div>
           ) : null}
           <DialogFooter>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || refTooLong}>
               {pending ? <Spinner /> : null}
               {mode === 'create' ? 'Add case' : 'Save changes'}
             </Button>
