@@ -45,11 +45,23 @@ export function DocumentUploader({
   const allRead = awaiting.length > 0 && awaiting.every((id) => statuses[id] === 'done' || statuses[id] === 'failed')
 
   // Only files uploaded from this screen open their results, and only if the person is still here.
+  // A single file opens straight away; a batch stays on the case page and offers a link instead.
   useEffect(() => {
     if (!allRead || uploading) return
+    const ids = awaiting
     setAwaiting([])
-    router.push(resultsHref(`/dashboard/clients/${clientId}/cases/${caseId}`, awaiting[0], awaiting))
-  }, [allRead, uploading, awaiting, clientId, caseId, router])
+    const href = resultsHref(`/dashboard/clients/${clientId}/cases/${caseId}`, ids[0], ids)
+    if (ids.length === 1) {
+      router.push(href)
+      return
+    }
+    const failed = ids.filter((id) => statuses[id] === 'failed').length
+    toast.success(`Finished reading ${ids.length} documents`, {
+      description: failed > 0 ? `${failed} could not be read. Use Retry on those documents.` : undefined,
+      duration: 15000,
+      action: { label: 'Review results', onClick: () => router.push(href) },
+    })
+  }, [allRead, uploading, awaiting, statuses, clientId, caseId, router])
 
   function ask(next: UploadPrompt) {
     setPrompt(next)
