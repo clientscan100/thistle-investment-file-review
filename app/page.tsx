@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { BrandMark, ThistleLogo } from '@/components/app/brand-mark'
+import { CookieSettingsButton } from '@/components/common/cookie-settings-button'
 import { DemoVideo } from '@/components/home/demo-video'
 import { Button } from '@/components/ui/button'
 import { getRequestUser } from '@/lib/auth/session'
@@ -73,8 +74,9 @@ export default async function Home() {
       </main>
 
       <footer className="border-t border-border">
-        <div className="mx-auto w-full max-w-6xl px-6 py-8">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8">
           <ThistleLogo className="w-40" />
+          <CookieSettingsButton />
         </div>
       </footer>
     </div>

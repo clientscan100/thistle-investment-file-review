@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
-import Script from 'next/script'
+import { Analytics } from '@/components/common/analytics'
 import { Toaster } from '@/components/ui/sonner'
 import { SITE_URL } from '@/lib/site'
 import './globals.css'
@@ -46,14 +46,6 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en-GB" className="bg-background">
-      <head>
-        <Script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PV8WJRMW" strategy="afterInteractive" />
-        <Script id="google-tag" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());`}
-        </Script>
-      </head>
       <body className={`${sourceSerif4.variable} ${inter.variable} font-sans antialiased`}>
         <a
           href="#main-content"
@@ -63,6 +55,7 @@ gtag('js', new Date());`}
         </a>
         {children}
         <Toaster />
+        <Analytics />
       </body>
     </html>
   )
