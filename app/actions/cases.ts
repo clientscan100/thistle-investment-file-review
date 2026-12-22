@@ -103,10 +103,21 @@ export async function updateCase(id: string, input: CaseInput): Promise<ActionRe
   return { ok: true }
 }
 
-export async function deleteCase(id: string): Promise<ActionResult<{ clientId: string }>> {
+export async function deleteCase(id: string, confirmation: string): Promise<ActionResult<{ clientId: string }>> {
   if (!z.string().uuid().safeParse(id).success) return { ok: false, error: 'Case not found.' }
+  const parsedConfirmation = z.string().max(CASE_REF_MAX_LENGTH).safeParse(confirmation)
+  if (!parsedConfirmation.success) return { ok: false, error: 'Case reference does not match.' }
   const c = await ctx()
   if (!c) return { ok: false, error: 'Please sign in again.' }
+
+  const { data: kase, error: verificationError } = await c.supabase
+    .from('cases')
+    .select('case_ref')
+    .eq('id', id)
+    .eq('company_id', c.membership.companyId)
+    .maybeSingle()
+  if (verificationError) return { ok: false, error: 'Could not verify the case. Please try again.' }
+  if (!kase || kase.case_ref !== parsedConfirmation.data) return { ok: false, error: 'Case reference does not match.' }
 
   const { data: docs } = await c.supabase.from('client_documents').select('storage_path').eq('case_id', id)
   const { data, error } = await c.supabase.from('cases').delete().eq('id', id).select('id, client_id')
