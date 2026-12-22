@@ -66,10 +66,23 @@ export async function renameProject(id: string, projectRef: string): Promise<Act
   return { ok: true }
 }
 
-export async function deleteProject(id: string): Promise<ActionResult> {
+export async function deleteProject(id: string, confirmation: string): Promise<ActionResult> {
   if (!isUuid(id)) return { ok: false, error: 'Project not found.' }
+  const parsedConfirmation = z.string().max(PROJECT_REF_MAX_LENGTH).safeParse(confirmation)
+  if (!parsedConfirmation.success) return { ok: false, error: 'Project reference does not match.' }
   const c = await ctx()
   if (!c) return { ok: false, error: 'Please sign in again.' }
+
+  const { data: project, error: verificationError } = await c.supabase
+    .from('projects')
+    .select('project_ref')
+    .eq('id', id)
+    .eq('company_id', c.membership.companyId)
+    .maybeSingle()
+  if (verificationError) return { ok: false, error: 'Could not verify the project. Please try again.' }
+  if (!project || project.project_ref !== parsedConfirmation.data) {
+    return { ok: false, error: 'Project reference does not match.' }
+  }
 
   const { data, error } = await c.supabase.from('projects').delete().eq('id', id).select('client_id')
   if (error) return { ok: false, error: 'Could not delete the project. Please try again.' }
