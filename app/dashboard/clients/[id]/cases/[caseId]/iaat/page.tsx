@@ -1,14 +1,13 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Download } from 'lucide-react'
 import { z } from 'zod'
 import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
 import { DocumentSetup, type SetupDocument } from '@/components/iaat/document-setup'
+import { DownloadButton } from '@/components/iaat/download-button'
 import { FillAgainButton } from '@/components/iaat/fill-again-button'
 import { FillingProgress } from '@/components/iaat/filling-progress'
 import { ReviewWorkspace } from '@/components/iaat/review-workspace'
-import { Button } from '@/components/ui/button'
 import { requireMember } from '@/lib/auth/session'
 import { formatDateTime } from '@/lib/format'
 import { suggestDocumentType, type DocumentType } from '@/lib/iaat/document-types'
@@ -88,12 +87,7 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
           result && !running ? (
             <>
               <FillAgainButton caseId={caseId} documents={setup} />
-              <Button asChild>
-                <a href={`/api/cases/${caseId}/iaat/export`} download>
-                  <Download aria-hidden="true" />
-                  Download Excel
-                </a>
-              </Button>
+              <DownloadButton caseId={caseId} />
             </>
           ) : null
         }
