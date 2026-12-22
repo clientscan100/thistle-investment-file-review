@@ -5,8 +5,8 @@ import type { PageType } from '@/lib/documents/report'
 
 /** A digital page needs at least this many characters of its own text. */
 const MIN_TEXT_CHARS = 200
-/** A shorter page (a cover or signature page) is still digital when it has this much text and no sizeable image. */
-const MIN_SHORT_PAGE_CHARS = 20
+/** A shorter page (a cover, signature page or an empty form section with only a heading) is still digital when it has this much text and no sizeable image. */
+const MIN_SHORT_PAGE_CHARS = 10
 const MAX_SHORT_PAGE_IMAGE_SHARE = 0.25
 /** A single image covering more than this share of the page makes it an image page. */
 const MAX_IMAGE_SHARE = 0.5
