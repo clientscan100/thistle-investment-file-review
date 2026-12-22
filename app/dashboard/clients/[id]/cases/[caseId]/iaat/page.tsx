@@ -14,7 +14,7 @@ import { suggestDocumentType, type DocumentType } from '@/lib/iaat/document-type
 import { loadExtraction, loadReviews } from '@/lib/iaat/load'
 import { isFromOlderVersion, type UsedDocument } from '@/lib/iaat/types'
 
-export const metadata = { title: 'IAAT sheet' }
+export const metadata = { title: 'Investment Advice Assessment (IAAT)' }
 
 const COVERS = 'Firm and adviser, advice details, client facts, objectives, expenditure and recommended products.'
 const STALE_RUNNING_MS = 6 * 60 * 1000
@@ -78,7 +78,7 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
             ]}
           />
         }
-        title="IAAT sheet"
+        title="Investment Advice Assessment (IAAT)"
         description={
           result && !running
             ? `${COVERS} Filled in ${formatDateTime(extraction?.finishedAt)}.`

@@ -43,7 +43,7 @@ export function IaatCallout({
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-xs font-medium uppercase tracking-wide text-brand-foreground/70">Case output</p>
           <h2 id="iaat-callout-heading" className="font-serif text-xl font-semibold text-balance md:text-2xl">
-            IAAT sheet
+            Investment Advice Assessment (IAAT)
           </h2>
           <p className="leading-relaxed text-brand-foreground/80 text-pretty">
             Firm and adviser, advice details, client facts, objectives, expenditure and recommended products, filled in
@@ -58,7 +58,7 @@ export function IaatCallout({
           className="h-12 shrink-0 bg-card px-6 text-base text-brand hover:bg-brand-muted focus-visible:border-brand-foreground focus-visible:ring-brand-foreground/60"
         >
           <Link href={href}>
-            Open IAAT sheet
+            Open the assessment
             <ArrowRight aria-hidden="true" className="size-5" />
           </Link>
         </Button>
