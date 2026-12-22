@@ -23,7 +23,10 @@ export function CasesList({ clientId, cases }: { clientId: string; cases: CaseRo
               <FolderOpen className="size-4" aria-hidden="true" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-mono text-sm font-medium">{c.caseRef}</span>
+              <span className="truncate text-sm font-medium">
+                <span className="font-normal text-muted-foreground">Case </span>
+                <span className="font-mono">{c.caseRef}</span>
+              </span>
               <span className="truncate text-xs text-muted-foreground">Added {formatDate(c.createdAt)}</span>
             </span>
             <span className="shrink-0 text-xs text-muted-foreground">

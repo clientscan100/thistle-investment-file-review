@@ -1,4 +1,4 @@
-import { FolderKanban, FolderOpen } from 'lucide-react'
+import { FolderOpen, Layers } from 'lucide-react'
 import { CaseFormDialog, type ProjectOption } from '@/components/cases/case-form-dialog'
 import { CasesList, type CaseRow } from '@/components/cases/cases-list'
 import { DeleteProjectButton } from '@/components/cases/delete-project-button'
@@ -35,20 +35,23 @@ export function ProjectCaseGroups({
   const ungrouped = cases.filter((c) => !c.projectId)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {projects.map((project) => {
         const projectCases = cases.filter((c) => c.projectId === project.id)
         const headingId = `project-${project.id}`
         return (
-          <section key={project.id} aria-labelledby={headingId} className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border bg-brand-muted py-2 pl-4 pr-2">
+          <section key={project.id} aria-labelledby={headingId} className="flex flex-col gap-3 rounded-xl border border-brand/20 bg-brand-muted p-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="flex min-w-0 items-center gap-3">
-                <FolderKanban className="size-4 shrink-0 text-brand" aria-hidden="true" />
-                <h3 id={headingId} className="min-w-0 break-words font-sans text-sm font-semibold text-brand">
-                  <span className="sr-only">Project </span>
-                  {project.project_ref}
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-foreground">
+                  <Layers className="size-5" aria-hidden="true" />
+                </span>
+                <h3 id={headingId} className="flex min-w-0 flex-col font-sans text-brand">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Project · {caseCountLabel(projectCases.length)}
+                  </span>
+                  <span className="min-w-0 break-words text-base font-semibold leading-snug">{project.project_ref}</span>
                 </h3>
-                <span className="shrink-0 text-xs text-muted-foreground">{caseCountLabel(projectCases.length)}</span>
               </div>
               <div className="flex items-center gap-1">
                 <CaseFormDialog mode="create" clientId={clientId} projects={projects} project={project} />
@@ -59,23 +62,29 @@ export function ProjectCaseGroups({
               </div>
             </div>
             {projectCases.length ? (
-              <CasesList clientId={clientId} cases={projectCases} />
+              <div className="overflow-hidden rounded-lg border border-border bg-card sm:ml-13">
+                <CasesList clientId={clientId} cases={projectCases} />
+              </div>
             ) : (
-              <p className="px-4 py-4 text-sm text-muted-foreground">No cases in this project yet.</p>
+              <p className="rounded-lg border border-dashed border-brand/20 px-4 py-4 text-sm text-muted-foreground sm:ml-13">
+                No cases in this project yet.
+              </p>
             )}
           </section>
         )
       })}
 
       {ungrouped.length ? (
-        <section aria-labelledby="ungrouped-heading" className="overflow-hidden rounded-lg border border-border bg-card">
-          <div className="flex items-center gap-3 border-b border-border px-4 py-3">
-            <h3 id="ungrouped-heading" className="font-sans text-sm font-semibold text-muted-foreground">
+        <section aria-labelledby="ungrouped-heading" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h3 id="ungrouped-heading" className="font-sans text-sm font-semibold text-brand">
               Cases not in a project
             </h3>
             <span className="text-xs text-muted-foreground">{caseCountLabel(ungrouped.length)}</span>
           </div>
-          <CasesList clientId={clientId} cases={ungrouped} />
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <CasesList clientId={clientId} cases={ungrouped} />
+          </div>
         </section>
       ) : null}
     </div>

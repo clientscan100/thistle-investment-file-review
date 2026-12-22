@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { FolderKanban, FolderOpen, Building2 } from 'lucide-react'
+import { Building2, FolderOpen, Layers } from 'lucide-react'
 import { SearchForm } from '@/components/app/search-form'
 import { ClickableRow } from '@/components/app/clickable-row'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
@@ -68,7 +68,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
                   <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">{c.primaryContact ?? '—'}</td>
                   <td className="hidden px-4 py-3 sm:table-cell">
                     <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                      <FolderKanban className="size-3.5" aria-hidden="true" />
+                      <Layers className="size-3.5" aria-hidden="true" />
                       {c.projectCount}
                     </span>
                   </td>
