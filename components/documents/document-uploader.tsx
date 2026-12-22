@@ -35,6 +35,7 @@ export function DocumentUploader({
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState<string | null>(null)
+  const [batch, setBatch] = useState<{ current: number; total: number } | null>(null)
   const [prompt, setPrompt] = useState<UploadPrompt | null>(null)
   const [promptOpen, setPromptOpen] = useState(false)
   const answerRef = useRef<((choice: UploadChoice) => void) | null>(null)
@@ -164,10 +165,15 @@ export function DocumentUploader({
           { duration: 15000 },
         )
       }
-      for (const file of all.slice(0, MAX_FILES_PER_DROP)) await uploadOne(file)
+      const accepted = all.slice(0, MAX_FILES_PER_DROP)
+      for (const [index, file] of accepted.entries()) {
+        setBatch({ current: index + 1, total: accepted.length })
+        await uploadOne(file)
+      }
     } finally {
       busyRef.current = false
       setUploading(null)
+      setBatch(null)
       if (inputRef.current) inputRef.current.value = ''
     }
   }
@@ -194,8 +200,15 @@ export function DocumentUploader({
       </span>
       <div className="flex flex-col gap-1">
         <p className="text-sm font-medium" aria-live="polite">
-          {uploading ? `Uploading ${uploading}…` : 'Drop files here, or'}
+          {uploading
+            ? batch && batch.total > 1
+              ? `Uploading ${batch.current} of ${batch.total} documents`
+              : `Uploading ${uploading}…`
+            : 'Drop files here, or'}
         </p>
+        {uploading && batch && batch.total > 1 ? (
+          <p className="max-w-md truncate text-xs text-muted-foreground">{uploading}</p>
+        ) : null}
         {!uploading ? (
           <button
             type="button"
