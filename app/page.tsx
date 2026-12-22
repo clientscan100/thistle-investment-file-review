@@ -9,6 +9,8 @@ import { getRequestUser } from '@/lib/auth/session'
 export const metadata: Metadata = {
   description:
     'See how FileTrace reads investment advice files, scores how reliable each section is, and lists what needs checking.',
+  alternates: { canonical: '/' },
+  robots: { index: true, follow: true },
 }
 
 const STEPS = [
