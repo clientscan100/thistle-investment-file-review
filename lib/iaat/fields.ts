@@ -3,7 +3,20 @@ import type { DocumentType } from '@/lib/iaat/document-types'
 export type FieldKind = 'text' | 'name' | 'date' | 'money' | 'percent' | 'list'
 /** Red, green and blue text in the template. */
 export type Importance = 'essential' | 'supporting' | 'minor'
-export type SectionId = 'firm' | 'advice' | 'client' | 'partner' | 'objectives' | 'expenditure' | 'retirement' | 'product'
+export type SectionId =
+  | 'firm'
+  | 'advice'
+  | 'client'
+  | 'partner'
+  | 'objectives'
+  | 'risk'
+  | 'knowledge'
+  | 'expenditure'
+  | 'retirement'
+  | 'finances'
+  | 'partner_finances'
+  | 'existing'
+  | 'product'
 export type Period = 'current' | 'retirement'
 
 export type FieldDef = {
@@ -32,7 +45,7 @@ export type FieldDef = {
   /** An amount that is monthly or annual, depending on the answer for this period. */
   period?: Period
   /** Answered together by a reader of its own rather than one question at a time. */
-  reader?: 'objectives' | 'expenditure'
+  reader?: 'objectives' | 'expenditure' | 'existing'
   /** Shown while the auditor is changing the answer. */
   hint?: string
 }
@@ -210,7 +223,133 @@ const EXPENDITURE = section('expenditure', SPENDING_SOURCES, 'supporting', [
 ])
 const RETIREMENT = section('retirement', SPENDING_SOURCES, 'supporting', spending('retirement'))
 
-export const CASE_FIELDS: FieldDef[] = [...FIRM, ...ADVICE, ...CLIENT, ...PARTNER, ...OBJECTIVES, ...EXPENDITURE, ...RETIREMENT]
+const RISK = section('risk', ['risk_questionnaire', 'suitability_report'], 'supporting', [
+  { id: 'risk_attitude', row: 79, label: 'Firm\'s description of client\'s attitude to investment risk (tolerance)', kind: 'name', importance: 'essential', guidance: 'The risk level the firm gives the client, in the firm\'s own words, such as "Balanced" or "3 - Moderate". The Risk Profile Questionnaire comes first and the Suitability Report second. If they use different words, return each as its own value and say in note if one is only the old name for the other.' },
+  { id: 'risk_tool', row: 80, label: 'Did the firm use a tool to help assess attitude to risk?', kind: 'list', options: YES_NO, judgement: true, guidance: 'Yes if the documents say a risk profiling tool or questionnaire was used. No only if they say none was.' },
+  { id: 'risk_tool_name', row: 81, label: 'Name of tool (attitude to risk)', kind: 'name', guidance: 'The tool\'s name, such as Dynamic Planner or Finalytics. Return not_found if none is named.' },
+  { id: 'capacity', row: 84, label: 'Firm\'s description of client\'s ability to take investment risk (capacity)', kind: 'text', importance: 'essential', sources: ['suitability_report'], guidance: 'What the Suitability Report says about the client\'s capacity for loss or ability to take investment risk, in one or two sentences using the report\'s own words. Return not_found if it does not assess capacity.' },
+  { id: 'capacity_tool', row: 85, label: 'Did the firm use a tool to help assess capacity for risk?', kind: 'list', options: YES_NO, judgement: true, guidance: 'Yes if the documents say a tool was used to assess capacity for loss. No only if they say none was.' },
+  { id: 'capacity_tool_name', row: 86, label: 'Name of tool (capacity for risk)', kind: 'name', guidance: 'The tool\'s name. Return not_found if none is named.' },
+])
+
+const KNOWLEDGE = section('knowledge', ['suitability_report', 'fact_find'], 'supporting', [
+  { id: 'knowledge', row: 94, label: 'Firm\'s assessment of the client\'s knowledge and experience', kind: 'text', importance: 'essential', column: { value: 'G', source: 'AG' }, guidance: 'What the firm records about the client\'s investment knowledge and experience, in one or two sentences using the documents\' own words. Do not add your own assessment. Return not_found if nothing is recorded.' },
+])
+
+const ANNUAL = 'Per year. If a document gives monthly figures, multiply by 12, mark the answer inferred and say so in reason. Use 0 only when a document says there is none.'
+const FINANCE_SOURCES: DocumentType[] = ['fact_find', 'research', 'meeting_notes', 'suitability_report']
+
+function financeFields(who: 'client' | 'partner'): FieldDef[] {
+  const client = who === 'client'
+  const owner = client ? 'the client' : 'the client\'s partner'
+  const id = (name: string) => `${client ? 'fin' : 'pfin'}_${name}`
+  const money = (name: string, row: number, label: string, guidance: string, importance?: Importance): Spec => ({
+    id: id(name),
+    row,
+    label,
+    kind: 'money',
+    guidance: `${guidance} ${ANNUAL}`,
+    ...(importance ? { importance } : {}),
+  })
+  const note = (name: string, row: number, label: string, guidance: string): Spec => ({ id: id(name), row, label, kind: 'text', importance: 'minor', guidance })
+  const assets = (n: string, row: number, label: string, guidance: string): Spec => ({
+    id: id(n),
+    row,
+    label,
+    kind: 'money',
+    importance: 'essential',
+    guidance: `${guidance} Use 0 only when a document says there is none. Do not include the main residence.`,
+  })
+  const specs: Spec[] = [
+    money('salary', 120, 'Salary (p.a)', `Gross yearly salary of ${owner}, or self-employed profit.`, 'essential'),
+    money('pension_income', 121, 'Pensions/investment income (p.a.)', `Gross yearly pension and investment income of ${owner} that is being paid now.`, 'essential'),
+    money('other_income', 122, 'Other income (p.a)', `Any other gross yearly income of ${owner}, such as rental income, not counted elsewhere.`, 'essential'),
+    ...(client ? [note('income_comments', 124, 'Additional comments (current income)', 'Anything about the client\'s income that the figures cannot show, such as a bonus or an income that is about to stop. One or two sentences. Return not_found if none.')] : []),
+    money('state_pension', 127, 'Forecast state pension (p.a)', `The yearly state pension ${owner} is forecast to get, or gets.`),
+    { id: id('state_pension_date'), row: 128, label: 'State pension date', kind: 'date', guidance: `The date ${owner} reaches state pension age, as a document gives it. Never work it out from an age.` },
+    { id: id('state_pension_basis'), row: 129, label: 'State pension forecast, inferred or in payment?', kind: 'list', options: ['Forecast', 'Inferred', 'In payment'], judgement: true, guidance: 'Forecast if a state pension forecast is on file. In payment if it is already being paid. Inferred if the figure is an estimate with no forecast.' },
+    money('secured_pension', 130, 'Other secured gross pension income (p.a)', `Gross yearly income ${owner} will get in retirement from secured sources, such as a final salary pension, excluding the state pension and the pension being advised on.`),
+    money('asset_income', 134, 'Gross income from non-pension assets (p.a)', `Gross yearly income ${owner} gets from investments and property that are not pensions.`),
+    money('benefits', 135, 'Gross income from state benefits (p.a)', `Gross yearly state benefits ${owner} receives.`),
+    assets('dc_pensions', 139, 'Money purchase pensions (TV)', `Total transfer value of the money purchase pensions of ${owner}, including the ones being advised on.`),
+    assets('investments', 140, 'Investments (FV)', `Total fund value of the investments of ${owner}, outside pensions and cash.`),
+    assets('cash', 141, 'Cash assets', `Total cash and savings of ${owner}.`),
+    assets('property', 142, 'Property (ex main residence)', `Total value of property of ${owner} other than the home they live in.`),
+    assets('other_assets', 143, 'Other assets', `Any other assets of ${owner}, such as business interests, not counted above.`),
+    ...(client
+      ? [
+          note('assets_comments', 144, 'Additional comments (assets)', 'Anything about the client\'s assets that the figures cannot show. One or two sentences. Return not_found if none.'),
+          { id: 'fin_mortgage', row: 147, label: 'Outstanding mortgage', kind: 'money', importance: 'essential', guidance: 'The mortgage balance still owed, in pounds. Use 0 only when a document says there is no mortgage. Not a monthly payment.' } as Spec,
+          { id: 'fin_mortgage_end', row: 148, label: 'Date of final payment (client age)', kind: 'date', guidance: 'The date the mortgage is due to be paid off, only when a document gives an exact day, month and year. "In 2041" is not a date.' } as Spec,
+          { id: 'fin_secured_debt', row: 149, label: 'Other secured debt', kind: 'money', importance: 'essential', guidance: 'The balance of any other debt secured on an asset, such as a second mortgage. Use 0 only when a document says there is none. Not a monthly payment.' } as Spec,
+          { id: 'fin_unsecured_debt', row: 150, label: 'Unsecured debts', kind: 'money', importance: 'essential', guidance: 'The total balance of unsecured debts, such as loans and credit cards. A monthly repayment is not a balance: if only repayments are given, return not_found and say so in reason. Use 0 only when a document says there are none.' } as Spec,
+          note('debt_comments', 151, 'Additional comments (liabilities)', 'Anything about the client\'s debts that the figures cannot show, such as repayments with no balance given. One or two sentences. Return not_found if none.'),
+        ]
+      : []),
+  ]
+  return section(client ? 'finances' : 'partner_finances', FINANCE_SOURCES, 'supporting', specs)
+}
+
+const FINANCES = financeFields('client')
+const PARTNER_FINANCES = financeFields('partner')
+
+/** Existing products the advice moves money out of, one per column of the sheet. */
+export const MAX_EXISTING = 5
+export const EXISTING_COLUMNS = ['G', 'L', 'Q', 'V', 'AA']
+export const EXISTING_COUNT_CELL = 'G156'
+export const existingId = (slot: number, name: string) => `ex${slot}_${name}`
+
+const EXISTING_SOURCES: DocumentType[] = ['suitability_report', 'research', 'illustration', 'fact_find']
+
+const EXISTING_SPECS: { name: string; row: number; label: string; kind: FieldKind; guidance: string; options?: readonly string[]; allowOffList?: boolean; judgement?: boolean; importance?: Importance }[] = [
+  { name: 'type', row: 159, label: 'Product type switched out of', kind: 'list', options: PRODUCT_TYPES, allowOffList: true, importance: 'essential', guidance: 'Match to the list. "P -" are pensions, "I -" are investments. A final salary or defined benefit scheme has no match, so use the document\'s own wording.' },
+  { name: 'owner', row: 160, label: 'Product owner', kind: 'list', options: OWNER, guidance: 'Who owns the product being left.' },
+  { name: 'provider', row: 161, label: 'Provider name switched away from', kind: 'name', importance: 'essential', guidance: 'The company that provides the product being left.' },
+  { name: 'workplace', row: 162, label: 'Is this the client\'s current workplace scheme?', kind: 'list', options: YES_NO, guidance: 'Yes only if the product being left is the client\'s current employer\'s scheme, which they still pay into through work.' },
+  { name: 'fund_value', row: 163, label: 'Fund value at date of advice', kind: 'money', importance: 'essential', guidance: 'The value of the product at the date of advice, in pounds.' },
+  { name: 'transfer_value', row: 164, label: 'Transfer value', kind: 'money', importance: 'essential', guidance: 'The transfer value quoted by the provider, in pounds. It may differ from the fund value.' },
+  { name: 'ongoing', row: 165, label: 'Ongoing costs - Total (%)', kind: 'percent', guidance: 'The total yearly cost of the product being left, as a percentage. Never split or add figures yourself: if only separate costs are given, return not_found and say so in reason.' },
+  { name: 'exit', row: 166, label: 'One off switch/exit costs (%)', kind: 'percent', guidance: 'The one-off charge for leaving the product, as a percentage. Use 0 only when a document says there is none.' },
+  { name: 'guarantees', row: 167, label: 'Does the product contain guarantees or other benefits?', kind: 'list', options: YES_NO, judgement: true, guidance: 'Yes if the document records a guarantee or valuable benefit, such as a guaranteed annuity rate, protected tax-free cash, a guaranteed growth rate or a death benefit. No only if the documents say there are none.' },
+  { name: 'benefits', row: 168, label: 'Additional comments on benefits/guarantees in ceding scheme', kind: 'text', importance: 'supporting', guidance: 'What the guarantees or benefits are, in one or two sentences using the document\'s own words. Return not_found if none are recorded.' },
+  { name: 'into_type', row: 169, label: 'Product type switched in to', kind: 'list', options: PRODUCT_TYPES, allowOffList: true, guidance: 'The type of the new product this money is moved into, matched to the list.' },
+  { name: 'into_provider', row: 170, label: 'Provider name switched to', kind: 'name', guidance: 'The provider of the new product this money is moved into.' },
+]
+
+const EXISTING: FieldDef[] = Array.from({ length: MAX_EXISTING }, (_, i) =>
+  EXISTING_SPECS.map(
+    (s): FieldDef => ({
+      id: existingId(i + 1, s.name),
+      section: 'existing',
+      sources: EXISTING_SOURCES,
+      importance: s.importance ?? 'supporting',
+      row: s.row,
+      label: `Product ${i + 1}: ${s.label}`,
+      kind: s.kind,
+      guidance: s.guidance,
+      options: s.options,
+      allowOffList: s.allowOffList,
+      judgement: s.judgement,
+      reader: 'existing',
+      column: { value: EXISTING_COLUMNS[i], source: 'AG' },
+    }),
+  ),
+).flat()
+
+export const CASE_FIELDS: FieldDef[] = [
+  ...FIRM,
+  ...ADVICE,
+  ...CLIENT,
+  ...PARTNER,
+  ...OBJECTIVES,
+  ...RISK,
+  ...KNOWLEDGE,
+  ...EXPENDITURE,
+  ...RETIREMENT,
+  ...FINANCES,
+  ...PARTNER_FINANCES,
+  ...EXISTING,
+]
 export const PRODUCT_FIELDS: FieldDef[] = PRODUCTS
 export const FIELD_BY_ID = new Map([...CASE_FIELDS, ...PRODUCT_FIELDS].map((f) => [f.id, f]))
 
@@ -220,9 +359,21 @@ export const SECTION_TITLE: Record<SectionId, string> = {
   client: '1. Client facts',
   partner: '1. Partner facts',
   objectives: '2. Objectives',
+  risk: '3. Risk profile',
+  knowledge: '4. Knowledge and experience',
   expenditure: '5. Current expenditure',
   retirement: '5. Retirement expenditure',
+  finances: '6. Financial situation',
+  partner_finances: '6. Partner financial situation',
+  existing: '7. Existing products',
   product: '8. Recommended products',
+}
+
+/** Questions that only apply when another answer is "Yes". */
+export const CASE_DEPENDS_ON: Record<string, string> = {
+  risk_tool_name: 'risk_tool',
+  capacity_tool_name: 'capacity_tool',
+  fin_mortgage_end: 'fin_mortgage',
 }
 
 /** Questions that only apply when another answer is "Yes". */

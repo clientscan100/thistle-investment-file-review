@@ -5,9 +5,10 @@ import { squash } from '@/lib/documents/verify'
 import { mapLimit } from '@/lib/documents/vision'
 import { askFields, askProducts, type AskContext, type RawAnswer } from '@/lib/iaat/ask'
 import { CASE_FIELDS, MAX_PRODUCTS, PRODUCT_FIELDS, productKey, type FieldDef } from '@/lib/iaat/fields'
+import { askExisting, resolveExisting, type RawExisting } from '@/lib/iaat/existing'
 import { askExpenditure, resolveExpenditure, type RawExpenditure } from '@/lib/iaat/expenditure'
 import { askObjectives, resolveObjectives, type RawObjectives } from '@/lib/iaat/objectives'
-import { applyInsistentRule, applyKycRule, crossCheck, markNotNeeded, partnerNotNeeded, resolveAnswer } from '@/lib/iaat/resolve'
+import { applyInsistentRule, applyKycRule, applyRiskToolRule, crossCheck, markNotNeeded, partnerNotNeeded, resolveAnswer } from '@/lib/iaat/resolve'
 import { documentsForPrompt, locateQuote, prepareDocuments, type StoredDocument } from '@/lib/iaat/sources'
 import type { Answer, IaatResult, Product, SheetProgress } from '@/lib/iaat/types'
 
@@ -98,14 +99,17 @@ export async function fillSheet(
 
   const firstRaw = new Map<string, RawAnswer>()
   const secondRaw = new Map<string, RawAnswer>()
-  const caseFields = CASE_FIELDS.filter((f) => f.section !== 'partner' && !f.reader)
+  const isPartnerField = (f: FieldDef) => f.section === 'partner' || f.section === 'partner_finances'
+  const caseFields = CASE_FIELDS.filter((f) => !isPartnerField(f) && !f.reader)
   const objectives: RawObjectives[] = []
   const expenditure: RawExpenditure[] = []
+  const existing: RawExisting[] = []
   await runAll([
     // The longest answers go first so they do not hold up the end of the run.
     ...[0, 1].flatMap((reader) => [
       async () => void (expenditure[reader] = await askExpenditure(ctx, reader === 1)),
       async () => void (objectives[reader] = await askObjectives(ctx, reader === 1)),
+      async () => void (existing[reader] = await askExisting(ctx, reader === 1)),
     ]),
     ...askGroups([
       ...toGroups(caseFields),
@@ -123,7 +127,7 @@ export async function fillSheet(
   }
   for (const f of caseFields) resolve(f, f.id)
 
-  const partnerFields = CASE_FIELDS.filter((f) => f.section === 'partner')
+  const partnerFields = CASE_FIELDS.filter(isPartnerField)
   if (answers.life_basis.value === 'Single') {
     for (const f of partnerFields) answers[f.id] = partnerNotNeeded()
   } else {
@@ -134,6 +138,8 @@ export async function fillSheet(
 
   resolveObjectives(objectives[0], objectives[1], documents, answers)
   resolveExpenditure(expenditure[0], expenditure[1], documents, answers)
+  resolveExisting(existing[0], existing[1], documents, answers)
+  applyRiskToolRule(answers, documents)
   answers.kyc_date = applyKycRule(answers.kyc_date, answers.advice_date.value, documents)
   answers.insistent = applyInsistentRule(answers.insistent, documents)
   const productIds = shown.map((p) => p.id)
