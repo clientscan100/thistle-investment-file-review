@@ -22,14 +22,14 @@ export function FirmDetailsForm({ initialName, canEdit }: { initialName: string;
         startTransition(async () => {
           const result = await updateFirmName({ name })
           if (!result.ok) return void toast.error(result.error)
-          toast.success('Firm details saved')
+          toast.success('Company details saved')
           router.refresh()
         })
       }}
     >
       <SettingsCard
-        title="Firm"
-        description={canEdit ? undefined : 'Only owners and admins can change firm details.'}
+        title="Company details"
+        description={canEdit ? undefined : 'Only owners and admins can change company details.'}
         footer={
           canEdit ? (
             <Button type="submit" disabled={pending || !name.trim() || name.trim() === initialName}>
@@ -40,8 +40,8 @@ export function FirmDetailsForm({ initialName, canEdit }: { initialName: string;
         }
       >
         <div className="flex flex-col gap-2">
-          <Label htmlFor="firm-name">Firm name</Label>
-          <Input id="firm-name" value={name} maxLength={200} disabled={!canEdit} onChange={(e) => setName(e.target.value)} />
+          <Label htmlFor="company-name">Company name</Label>
+          <Input id="company-name" value={name} maxLength={200} disabled={!canEdit} onChange={(e) => setName(e.target.value)} />
         </div>
       </SettingsCard>
     </form>

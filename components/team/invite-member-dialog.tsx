@@ -46,7 +46,7 @@ export function InviteMemberDialog({ canInviteAdmin }: { canInviteAdmin: boolean
         <DialogHeader>
           <DialogTitle>Invite a colleague</DialogTitle>
           <DialogDescription>
-            {link ? 'Send this link to them. It works once and expires in 14 days.' : 'They will join your firm when they open the invite link and sign in with this email.'}
+            {link ? 'Send this link to them. It works once and expires in 14 days.' : 'They will join your company when they open the invite link and sign in with this email.'}
           </DialogDescription>
         </DialogHeader>
         {link ? (

@@ -20,7 +20,7 @@ export default async function SignInPage({
       description="Use your work Microsoft account, or your email and password."
       footer={
         <>
-          New firm?{' '}
+          New company?{' '}
           <Link href="/signup" className="font-medium text-primary underline-offset-4 hover:underline">
             Create an account
           </Link>

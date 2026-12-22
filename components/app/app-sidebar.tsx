@@ -18,10 +18,10 @@ const SECTIONS = [
     ],
   },
   {
-    label: 'Firm',
+    label: 'Company',
     items: [
       { href: '/dashboard/team', label: 'Team', icon: Users },
-      { href: '/dashboard/settings', label: 'Firm settings', icon: Settings2 },
+      { href: '/dashboard/settings', label: 'Company settings', icon: Settings2 },
     ],
   },
   {

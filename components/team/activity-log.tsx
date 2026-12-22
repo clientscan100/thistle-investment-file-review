@@ -10,12 +10,12 @@ type Entry = {
 }
 
 const EVENT_LABELS: Record<string, (e: Entry) => string> = {
-  'company.created': () => 'created the firm',
-  'company.updated': () => 'updated firm details',
+  'company.created': () => 'created the company',
+  'company.updated': () => 'updated company details',
   'company.sso_updated': (e) => (e.metadata.enabled ? 'turned on Microsoft sign-in' : 'updated Microsoft sign-in settings'),
   'invitation.created': (e) => `invited ${String(e.metadata.email ?? 'someone')} as ${String(e.metadata.role ?? 'member')}`,
   'invitation.revoked': () => 'revoked an invite',
-  'member.joined': () => 'joined the firm',
+  'member.joined': () => 'joined the company',
   'member.added': () => 'joined via Microsoft sign-in',
   'member.role_changed': (e) => `changed ${e.target ?? 'a member'} to ${String(e.metadata.to ?? '')}`,
   'member.removed': (e) => `removed ${e.target ?? 'a member'}`,

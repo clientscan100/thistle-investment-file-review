@@ -11,7 +11,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div className="flex min-h-dvh flex-col bg-background md:flex-row">
       <AppSidebar
-        firmName={company?.name ?? 'Your firm'}
+        firmName={company?.name ?? 'Your company'}
         userName={profile?.full_name || user.email || 'You'}
         userEmail={user.email ?? ''}
         role={membership.role}

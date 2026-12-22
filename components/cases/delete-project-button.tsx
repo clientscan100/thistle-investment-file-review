@@ -35,7 +35,7 @@ export function DeleteProjectButton({ id, projectRef, caseCount }: { id: string;
           <AlertDialogTitle>Delete project {projectRef}?</AlertDialogTitle>
           <AlertDialogDescription>
             {caseCount
-              ? 'Its cases and their documents are kept and move to “No project”.'
+              ? 'Its cases and their documents are kept and move to “Cases not in a project”.'
               : 'This project has no cases, so nothing else is affected.'}
           </AlertDialogDescription>
         </AlertDialogHeader>

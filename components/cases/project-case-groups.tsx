@@ -71,7 +71,7 @@ export function ProjectCaseGroups({
         <section aria-labelledby="ungrouped-heading" className="overflow-hidden rounded-lg border border-border bg-card">
           <div className="flex items-center gap-3 border-b border-border px-4 py-3">
             <h3 id="ungrouped-heading" className="font-sans text-sm font-semibold text-muted-foreground">
-              No project
+              Cases not in a project
             </h3>
             <span className="text-xs text-muted-foreground">{caseCountLabel(ungrouped.length)}</span>
           </div>

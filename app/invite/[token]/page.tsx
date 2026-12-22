@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { getRequestUser } from '@/lib/auth/session'
 import { createServiceClient } from '@/lib/supabase/server'
 
-export const metadata = { title: 'Join your firm' }
+export const metadata = { title: 'Join your company' }
 
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
@@ -32,7 +32,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     )
   }
 
-  const firmName = (invite.companies as unknown as { name: string } | null)?.name ?? 'your firm'
+  const firmName = (invite.companies as unknown as { name: string } | null)?.name ?? 'your company'
   const { user } = await getRequestUser()
   const next = `/invite/${token}`
 

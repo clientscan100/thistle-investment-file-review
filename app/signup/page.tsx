@@ -12,7 +12,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
   return (
     <AuthShell
       title="Create your account"
-      description="If your firm uses Microsoft sign-in, use that on the sign-in page instead."
+      description="If your company uses Microsoft sign-in, use that on the sign-in page instead."
       footer={
         <>
           Already have an account?{' '}

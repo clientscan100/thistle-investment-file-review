@@ -33,7 +33,7 @@ export const getMembership = cache(async (): Promise<Membership | null> => {
   return { companyId: data.company_id, role: data.role as MemberRole }
 })
 
-/** For pages under /dashboard: signed in AND an active firm member. */
+/** For pages under /dashboard: signed in AND an active company member. */
 export async function requireMember() {
   const { supabase, user } = await getRequestUser()
   if (!user) redirect('/signin')

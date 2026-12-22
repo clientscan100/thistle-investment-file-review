@@ -6,7 +6,7 @@ import { SettingsTabs } from '@/components/settings/settings-tabs'
 import { SsoSettingsForm } from '@/components/settings/sso-settings-form'
 import { isManager, requireMember } from '@/lib/auth/session'
 
-export const metadata = { title: 'Firm settings' }
+export const metadata = { title: 'Company settings' }
 
 export default async function FirmSettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
   const { tab } = await searchParams
@@ -22,11 +22,11 @@ export default async function FirmSettingsPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <PageHeader title="Firm settings" description="Shared by everyone in your firm." />
+      <PageHeader title="Company settings" description="Shared by everyone in your company." />
       <div className="flex max-w-3xl flex-col px-6 py-6 lg:px-10">
         <Suspense>
           <SettingsTabs
-            label="Firm settings sections"
+            label="Company settings sections"
             tabs={[
               {
                 value: 'company',

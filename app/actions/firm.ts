@@ -24,11 +24,11 @@ async function requireManager() {
 
 export async function createFirm(input: { name: string }): Promise<ActionResult> {
   const parsed = z.object({ name: z.string().trim().min(1).max(200) }).safeParse(input)
-  if (!parsed.success) return { ok: false, error: 'Please enter a firm name.' }
+  if (!parsed.success) return { ok: false, error: 'Please enter a company name.' }
 
   const { user } = await getRequestUser()
   if (!user) return { ok: false, error: 'Please sign in again.' }
-  if (await getMembership()) return { ok: false, error: 'You already belong to a firm.' }
+  if (await getMembership()) return { ok: false, error: 'You already belong to a company.' }
 
   const service = createServiceClient()
   const { data: company, error } = await service
@@ -46,7 +46,7 @@ export async function createFirm(input: { name: string }): Promise<ActionResult>
     .insert({ company_id: company.id, user_id: user.id, role: 'owner', status: 'active' })
   if (memberError) {
     await service.from('companies').delete().eq('id', company.id)
-    if (memberError.code === '23505') return { ok: false, error: 'You already belong to a firm.' }
+    if (memberError.code === '23505') return { ok: false, error: 'You already belong to a company.' }
     console.error('[firm] owner membership failed', memberError.message)
     return { ok: false, error: UNEXPECTED }
   }
@@ -78,7 +78,7 @@ export async function acceptInvitation(token: string): Promise<ActionResult> {
 
   const current = await getMembership()
   if (current && current.companyId !== invite.company_id) {
-    return { ok: false, error: 'You already belong to another firm. Ask that firm to remove you first.' }
+    return { ok: false, error: 'You already belong to another company. Ask that company to remove you first.' }
   }
 
   if (!current) {
@@ -253,9 +253,9 @@ export async function removeMember(userId: string): Promise<ActionResult> {
 
 export async function updateFirmName(input: { name: string }): Promise<ActionResult> {
   const parsed = z.object({ name: z.string().trim().min(1).max(200) }).safeParse(input)
-  if (!parsed.success) return { ok: false, error: 'Please enter a firm name.' }
+  if (!parsed.success) return { ok: false, error: 'Please enter a company name.' }
   const ctx = await requireManager()
-  if (!ctx || !isManager(ctx.membership.role)) return { ok: false, error: 'Only owners and admins can edit firm details.' }
+  if (!ctx || !isManager(ctx.membership.role)) return { ok: false, error: 'Only owners and admins can edit company details.' }
 
   const service = createServiceClient()
   const { error } = await service
@@ -276,7 +276,7 @@ const SsoSchema = z
       .trim()
       .toLowerCase()
       .max(253)
-      .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'Enter a domain like yourfirm.co.uk')
+      .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'Enter a domain like yourcompany.co.uk')
       .or(z.literal('')),
     tenantId: z
       .string()
@@ -304,7 +304,7 @@ export async function updateSso(input: { enabled: boolean; domain: string; tenan
     })
     .eq('id', ctx.membership.companyId)
   if (error) {
-    if (error.code === '23505') return { ok: false, error: 'Another firm already uses Microsoft sign-in for that domain.' }
+    if (error.code === '23505') return { ok: false, error: 'Another company already uses Microsoft sign-in for that domain.' }
     console.error('[sso] update failed', error.message)
     return { ok: false, error: UNEXPECTED }
   }

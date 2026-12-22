@@ -118,7 +118,7 @@ function MemberRowView({ member, isSelf, currentRole }: { member: MemberRow; isS
               <AlertDialogHeader>
                 <AlertDialogTitle>Remove {member.name || member.email}?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  They will lose access to the firm&apos;s clients and documents straight away. Their account is not deleted, and you can invite them again later.
+                  They will lose access to the company&apos;s clients and documents straight away. Their account is not deleted, and you can invite them again later.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
