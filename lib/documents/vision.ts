@@ -54,6 +54,13 @@ Rules:
 
 const ATTEMPTS = 2
 
+// Reading and grouping page content needs no deliberation. With reasoning on, the model spent ~7,700
+// hidden tokens (about 80 s) per 3-page chunk; with it off the same call takes about 4 s.
+const READER_PROVIDER_OPTIONS = {
+  gateway: GATEWAY_OPTIONS,
+  anthropic: { thinking: { type: 'disabled' } },
+} as const
+
 export type ReadOptions = {
   /** Number of pages in the attached file. */
   pageCount: number
@@ -104,7 +111,7 @@ export async function readPages(
         messages: [{ role: 'user', content: [...fileParts, textPart] }],
         output: Output.object({ schema: tolerantObject(PagesSchema) }),
         maxOutputTokens: 24_000,
-        providerOptions: { gateway: GATEWAY_OPTIONS },
+        providerOptions: READER_PROVIDER_OPTIONS,
         maxRetries: 2,
       })
       const parsed = result.output as z.infer<typeof PagesSchema>
@@ -193,7 +200,7 @@ export async function readSections(
         messages: [{ role: 'user', content: [...fileParts, textPart] }],
         output: Output.object({ schema: tolerantObject(SectionsSchema) }),
         maxOutputTokens: 16_000,
-        providerOptions: { gateway: GATEWAY_OPTIONS },
+        providerOptions: READER_PROVIDER_OPTIONS,
         maxRetries: 2,
       })
       const parsed = result.output as z.infer<typeof SectionsSchema>
