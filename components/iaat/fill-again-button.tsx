@@ -1,0 +1,28 @@
+'use client'
+
+import { useState } from 'react'
+import { RefreshCw } from 'lucide-react'
+import { DocumentSetup, type SetupDocument } from '@/components/iaat/document-setup'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+
+export function FillAgainButton({ caseId, documents }: { caseId: string; documents: SetupDocument[] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <RefreshCw aria-hidden="true" />
+          Fill in again
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Fill in again</DialogTitle>
+          <DialogDescription>Your decisions are kept. Any that no longer match what the documents say will be marked for another look.</DialogDescription>
+        </DialogHeader>
+        <DocumentSetup caseId={caseId} documents={documents} submitLabel="Fill in again" onStarted={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  )
+}

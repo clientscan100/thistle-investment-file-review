@@ -1,0 +1,124 @@
+'use server'
+
+import { randomUUID } from 'node:crypto'
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+import type { ActionResult } from '@/app/actions/firm'
+import { getMembership, getRequestUser } from '@/lib/auth/session'
+import { fieldForKey, MAX_PRODUCTS, PRODUCT_FIELDS, productKey } from '@/lib/iaat/fields'
+import { loadExtraction, loadReviews } from '@/lib/iaat/load'
+import { buildSheet, productReviewKey, type Decision } from '@/lib/iaat/types'
+import { normaliseValue } from '@/lib/iaat/values'
+
+const uuid = z.string().uuid()
+const AnswerKey = z.string().min(1).max(200)
+const RawValue = z.string().max(5000, 'That answer is too long.')
+const INVALID: Record<string, string> = {
+  date: 'Enter a real date.',
+  money: 'Enter an amount in pounds, such as 1250.50.',
+  percent: 'Enter a percentage between 0 and 100, such as 0.75.',
+  list: 'Choose an answer from the list.',
+  name: 'Enter at least two letters.',
+}
+const SAVE_FAILED = 'Could not save your decision. Please try again.'
+
+async function open(caseId: string) {
+  if (!uuid.safeParse(caseId).success) return { error: 'Case not found.' }
+  const { supabase, user } = await getRequestUser()
+  const membership = await getMembership()
+  if (!user || !membership) return { error: 'Please sign in again.' }
+  const [{ data: kase }, extraction, reviews] = await Promise.all([
+    supabase.from('cases').select('client_id').eq('id', caseId).maybeSingle(),
+    loadExtraction(supabase, caseId),
+    loadReviews(supabase, caseId),
+  ])
+  if (!kase) return { error: 'Case not found.' }
+  if (extraction?.status === 'running') return { error: 'Wait until the sheet has been filled in.' }
+  if (!extraction?.result) return { error: 'The sheet has not been filled in yet.' }
+
+  const save = async (key: string, decision: Decision, value: string | null, foundValue: string | null): Promise<ActionResult> => {
+    const { error } = await supabase.from('case_extraction_reviews').upsert({
+      case_id: caseId,
+      company_id: membership.companyId,
+      answer_key: key,
+      decision,
+      value,
+      found_value: foundValue,
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+    })
+    if (error) {
+      console.error('[iaat] review not saved', error.message)
+      return { ok: false, error: SAVE_FAILED }
+    }
+    refresh()
+    return { ok: true }
+  }
+  const remove = async (keys: string[]): Promise<ActionResult> => {
+    const { error } = await supabase.from('case_extraction_reviews').delete().eq('case_id', caseId).in('answer_key', keys)
+    if (error) return { ok: false, error: SAVE_FAILED }
+    refresh()
+    return { ok: true }
+  }
+  const refresh = () => revalidatePath(`/dashboard/clients/${kase.client_id}/cases/${caseId}/iaat`)
+  return { result: extraction.result, reviews, save, remove }
+}
+
+/** Saves the auditor's answer. An empty value means they decided the cell should stay blank. */
+export async function decideAnswer(caseId: string, key: string, rawValue: string | null): Promise<ActionResult> {
+  if (!AnswerKey.safeParse(key).success) return { ok: false, error: 'Question not found.' }
+  const c = await open(caseId)
+  if (c.error !== undefined) return { ok: false, error: c.error }
+
+  const { caseItems, products } = buildSheet(c.result, c.reviews)
+  const item = [...caseItems, ...products.flatMap((p) => p.items)].find((i) => i.key === key)
+  const field = fieldForKey(key)
+  if (!item || !field) return { ok: false, error: 'Question not found.' }
+
+  let value: string | null = null
+  if (rawValue !== null && rawValue.trim()) {
+    const parsed = RawValue.safeParse(rawValue)
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+    value = normaliseValue(field, parsed.data)
+    if (value === null) return { ok: false, error: INVALID[field.kind] ?? 'Check this answer.' }
+  }
+  const found = item.answer?.value ?? null
+  return c.save(key, value === found ? 'accepted' : 'changed', value, found)
+}
+
+export async function undoDecision(caseId: string, key: string): Promise<ActionResult> {
+  if (!AnswerKey.safeParse(key).success || !fieldForKey(key)) return { ok: false, error: 'Question not found.' }
+  const c = await open(caseId)
+  return c.error !== undefined ? { ok: false, error: c.error } : c.remove([key])
+}
+
+export async function addProduct(caseId: string, name: string): Promise<ActionResult> {
+  const parsed = z.string().trim().min(2, 'Enter the product name.').max(200, 'That name is too long.').safeParse(name)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  const c = await open(caseId)
+  if (c.error !== undefined) return { ok: false, error: c.error }
+  if (buildSheet(c.result, c.reviews).products.length >= MAX_PRODUCTS) {
+    return { ok: false, error: `The sheet has room for ${MAX_PRODUCTS} products.` }
+  }
+  return c.save(productReviewKey(`added-${randomUUID().slice(0, 8)}`), 'added', parsed.data, null)
+}
+
+/** Takes a product out of the sheet. One the auditor added is deleted; one that was found can be put back. */
+export async function removeProduct(caseId: string, productId: string): Promise<ActionResult> {
+  const c = await open(caseId)
+  if (c.error !== undefined) return { ok: false, error: c.error }
+  if (!buildSheet(c.result, c.reviews).products.some((p) => p.id === productId)) return { ok: false, error: 'Product not found.' }
+  const key = productReviewKey(productId)
+  if (c.reviews.some((r) => r.key === key && r.decision === 'added')) {
+    return c.remove([key, ...PRODUCT_FIELDS.map((f) => productKey(f.id, productId))])
+  }
+  return c.save(key, 'removed', null, null)
+}
+
+export async function restoreProduct(caseId: string, productId: string): Promise<ActionResult> {
+  const c = await open(caseId)
+  if (c.error !== undefined) return { ok: false, error: c.error }
+  if (!c.result.products.some((p) => p.id === productId)) return { ok: false, error: 'Product not found.' }
+  if (buildSheet(c.result, c.reviews).products.length >= MAX_PRODUCTS) return { ok: false, error: `The sheet has room for ${MAX_PRODUCTS} products.` }
+  return c.remove([productReviewKey(productId)])
+}

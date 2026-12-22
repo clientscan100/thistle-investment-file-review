@@ -70,6 +70,15 @@ export async function getDocumentUrl(id: string): Promise<ActionResult<{ url: st
   return { ok: true, data: { url: data.signedUrl, name: doc.name, mimeType: doc.mime_type } }
 }
 
+export async function getDocumentText(id: string): Promise<ActionResult<{ text: string }>> {
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, error: 'Document not found.' }
+  const c = await ctx()
+  if (!c) return { ok: false, error: 'Please sign in again.' }
+  const { data: doc } = await c.supabase.from('client_documents').select('content_markdown').eq('id', id).maybeSingle()
+  if (!doc) return { ok: false, error: 'Document not found.' }
+  return { ok: true, data: { text: doc.content_markdown ?? '' } }
+}
+
 export async function deleteDocument(id: string): Promise<ActionResult> {
   if (!z.string().uuid().safeParse(id).success) return { ok: false, error: 'Document not found.' }
   const c = await ctx()

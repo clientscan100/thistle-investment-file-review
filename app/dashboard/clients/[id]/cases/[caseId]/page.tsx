@@ -1,4 +1,6 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { ClipboardList } from 'lucide-react'
 import { z } from 'zod'
 import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
@@ -7,6 +9,7 @@ import { DeleteCaseButton } from '@/components/cases/delete-case-button'
 import { DocumentsList } from '@/components/documents/documents-list'
 import { DocumentUploader } from '@/components/documents/document-uploader'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
+import { Button } from '@/components/ui/button'
 import type { ExtractionProgress } from '@/lib/documents/progress'
 import { isManager, requireMember } from '@/lib/auth/session'
 
@@ -47,6 +50,14 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           <>
             <CaseFormDialog mode="edit" clientId={id} projects={projects ?? []} initial={kase} />
             {isManager(membership.role) ? <DeleteCaseButton id={kase.id} caseRef={kase.case_ref} /> : null}
+            {documents?.length ? (
+              <Button asChild>
+                <Link href={`/dashboard/clients/${id}/cases/${caseId}/iaat`}>
+                  <ClipboardList aria-hidden="true" />
+                  IAAT sheet
+                </Link>
+              </Button>
+            ) : null}
           </>
         }
       />
