@@ -35,7 +35,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   // Claim the job: only one run at a time, unless a previous run has clearly died.
   const { data: claimed } = await service
     .from('client_documents')
-    .update({ extraction_status: 'running', extraction_error: null, extraction_progress: null, extracted_at: new Date().toISOString() })
+    // Reading again creates new block ids, so checks made on the old reading no longer point at anything.
+    .update({ extraction_status: 'running', extraction_error: null, extraction_progress: null, block_checks: {}, extracted_at: new Date().toISOString() })
     .eq('id', id)
     .eq('company_id', membership.companyId)
     .or(`extraction_status.neq.running,extracted_at.lt.${staleBefore}`)

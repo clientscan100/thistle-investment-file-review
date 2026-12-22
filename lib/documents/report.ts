@@ -168,6 +168,29 @@ export function needsChecking(block: Pick<ExtractedBlock, 'verification'>) {
   return block.verification === 'mismatch' || block.verification === 'ai_read_unverified'
 }
 
+/** A section someone has compared with the original file and signed off. */
+export type BlockCheck = { by: string; name: string; at: string }
+
+/** Keyed by block id. Stored apart from the report, and cleared whenever the file is read again. */
+export type BlockChecks = Record<string, BlockCheck>
+
+/** Stored checks come from the database as untyped JSON, so keep only well-formed entries. */
+export function parseBlockChecks(value: unknown): BlockChecks {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const checks: BlockChecks = {}
+  for (const [id, entry] of Object.entries(value)) {
+    if (!entry || typeof entry !== 'object') continue
+    const { by, name, at } = entry as Partial<BlockCheck>
+    if (typeof by === 'string' && typeof name === 'string' && typeof at === 'string') checks[id] = { by, name, at }
+  }
+  return checks
+}
+
+/** A section that needs checking and nobody has checked yet. */
+export function isOpenToCheck(block: Pick<ExtractedBlock, 'id' | 'verification'>, checks: BlockChecks) {
+  return needsChecking(block) && !checks[String(block.id)]
+}
+
 /** True for a PDF read before text-layer reading existed. Reading it again gives the newer result. */
 export function isOlderPdfReading(report: Pick<ExtractionReport, 'method' | 'pages'>) {
   return report.method === 'pdf' && report.pages.length > 0 && report.pages.every((p) => !p.type)

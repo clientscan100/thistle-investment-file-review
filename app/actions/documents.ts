@@ -4,6 +4,15 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { getMembership, getRequestUser } from '@/lib/auth/session'
 import { ALLOWED_MIME_TYPES, MAX_UPLOAD_BYTES } from '@/lib/documents/constants'
+import {
+  needsChecking,
+  normalizeReport,
+  parseBlockChecks,
+  type BlockCheck,
+  type BlockChecks,
+  type ExtractionReport,
+} from '@/lib/documents/report'
+import { createServiceClient } from '@/lib/supabase/server'
 import type { ActionResult } from '@/app/actions/firm'
 
 async function ctx() {
@@ -77,6 +86,67 @@ export async function getDocumentText(id: string): Promise<ActionResult<{ text: 
   const { data: doc } = await c.supabase.from('client_documents').select('content_markdown').eq('id', id).maybeSingle()
   if (!doc) return { ok: false, error: 'Document not found.' }
   return { ok: true, data: { text: doc.content_markdown ?? '' } }
+}
+
+const CheckSchema = z.object({
+  documentId: z.string().uuid(),
+  blockIds: z.array(z.number().int().nonnegative()).min(1).max(2000),
+  checked: z.boolean(),
+})
+
+/** Marks sections as checked against the original file, or takes the mark off again. Records who did it and when. */
+export async function setBlocksChecked(input: z.input<typeof CheckSchema>): Promise<ActionResult<{ checks: BlockChecks }>> {
+  const parsed = CheckSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: 'Those sections cannot be updated.' }
+  const c = await ctx()
+  if (!c) return { ok: false, error: 'Please sign in again.' }
+
+  const { documentId, checked } = parsed.data
+  const ids = [...new Set(parsed.data.blockIds)]
+
+  // Read through the user's own client so row security confirms the document is in their company.
+  const { data: doc } = await c.supabase
+    .from('client_documents')
+    .select('id, company_id, client_id, case_id, extraction_status, extraction_report')
+    .eq('id', documentId)
+    .maybeSingle()
+  if (!doc || doc.company_id !== c.membership.companyId) return { ok: false, error: 'Document not found.' }
+  if (doc.extraction_status !== 'done' || !doc.extraction_report) {
+    return { ok: false, error: 'This document is being read again. Try again once it has finished.' }
+  }
+
+  // Only sections that actually need checking can be signed off, so the count cannot be changed by a made-up id.
+  if (checked) {
+    const flagged = new Set(
+      normalizeReport(doc.extraction_report as ExtractionReport)
+        .blocks.filter(needsChecking)
+        .map((b) => b.id),
+    )
+    if (!ids.every((id) => flagged.has(id))) return { ok: false, error: 'Those sections cannot be marked as checked.' }
+  }
+
+  const { data: profile } = await c.supabase.from('profiles').select('full_name, email').eq('id', c.user.id).maybeSingle()
+  const entry: BlockCheck = {
+    by: c.user.id,
+    name: profile?.full_name || profile?.email || c.user.email || 'A team member',
+    at: new Date().toISOString(),
+  }
+
+  const { data, error } = await createServiceClient().rpc('set_block_checks', {
+    p_document: documentId,
+    p_company: c.membership.companyId,
+    p_ids: ids.map(String),
+    p_checked: checked,
+    p_entry: entry,
+  })
+  if (error || data === null || data === undefined) {
+    console.error('[documents] set checks failed', error?.message)
+    return { ok: false, error: 'Could not save that. Please try again.' }
+  }
+
+  revalidatePath(`/dashboard/clients/${doc.client_id}/cases/${doc.case_id}/documents/${documentId}`)
+  revalidatePath(`/dashboard/clients/${doc.client_id}/cases/${doc.case_id}`)
+  return { ok: true, data: { checks: parseBlockChecks(data) } }
 }
 
 export async function deleteDocument(id: string): Promise<ActionResult> {

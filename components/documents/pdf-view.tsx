@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { Spinner } from '@/components/ui/spinner'
+import { cn } from '@/lib/utils'
 
-export function PdfView({ blob, onError }: { blob: Blob; onError: () => void }) {
+export function PdfView({ blob, initialPage, onError }: { blob: Blob; initialPage?: number; onError: () => void }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
+  const [ratios, setRatios] = useState<number[]>([])
+  const pages = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -18,7 +21,20 @@ export function PdfView({ blob, onError }: { blob: Blob; onError: () => void }) 
       const task = pdfjs.getDocument({ data, wasmUrl: '/pdfjs/wasm/', standardFontDataUrl: '/pdfjs/standard_fonts/' })
       destroy = () => void task.destroy()
       const doc = await task.promise
-      if (!cancelled) setPdf(doc)
+      if (cancelled) return
+      if (initialPage) {
+        // Pages above the one asked for need their real shape first, or they would be a different height once drawn and push it away.
+        const above = Math.min(initialPage, doc.numPages)
+        const measured = await Promise.all(
+          Array.from({ length: above }, async (_, i) => {
+            const view = (await doc.getPage(i + 1)).getViewport({ scale: 1 })
+            return view.width / view.height
+          }),
+        )
+        if (cancelled) return
+        setRatios(measured)
+      }
+      setPdf(doc)
     }
     load().catch((err) => {
       if (cancelled) return
@@ -29,7 +45,14 @@ export function PdfView({ blob, onError }: { blob: Blob; onError: () => void }) 
       cancelled = true
       destroy?.()
     }
-  }, [blob, onError])
+  }, [blob, initialPage, onError])
+
+  useEffect(() => {
+    if (!pdf || !initialPage) return
+    const target = Math.min(initialPage, pdf.numPages)
+    const frame = requestAnimationFrame(() => pages.current?.querySelector(`[data-page="${target}"]`)?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [pdf, initialPage])
 
   if (!pdf) {
     return (
@@ -38,21 +61,22 @@ export function PdfView({ blob, onError }: { blob: Blob; onError: () => void }) 
       </div>
     )
   }
+  const target = initialPage ? Math.min(initialPage, pdf.numPages) : null
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4">
+    <div ref={pages} className="mx-auto flex max-w-4xl flex-col gap-4">
       {Array.from({ length: pdf.numPages }, (_, i) => (
-        <PdfPage key={i} pdf={pdf} number={i + 1} />
+        <PdfPage key={i} pdf={pdf} number={i + 1} knownRatio={ratios[i]} highlight={target === i + 1} />
       ))}
     </div>
   )
 }
 
 /** Draws a page only while it is near the viewport, so long files do not exhaust memory. */
-function PdfPage({ pdf, number }: { pdf: PDFDocumentProxy; number: number }) {
+function PdfPage({ pdf, number, knownRatio, highlight }: { pdf: PDFDocumentProxy; number: number; knownRatio?: number; highlight: boolean }) {
   const holder = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [visible, setVisible] = useState(false)
-  const [ratio, setRatio] = useState(210 / 297)
+  const [ratio, setRatio] = useState(knownRatio ?? 210 / 297)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -90,7 +114,12 @@ function PdfPage({ pdf, number }: { pdf: PDFDocumentProxy; number: number }) {
   }, [visible, pdf, number])
 
   return (
-    <div ref={holder} className="overflow-hidden rounded border bg-card" style={{ aspectRatio: ratio }}>
+    <div
+      ref={holder}
+      data-page={number}
+      className={cn('overflow-hidden rounded border bg-card', highlight && 'ring-2 ring-primary ring-offset-2 ring-offset-muted')}
+      style={{ aspectRatio: ratio }}
+    >
       {failed ? (
         <p className="p-6 text-sm text-muted-foreground">Page {number} could not be shown. Download the file to see it.</p>
       ) : visible ? (

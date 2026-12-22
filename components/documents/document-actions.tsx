@@ -49,7 +49,7 @@ export function DocumentActions({ documentId, clientId, caseId, status }: { docu
 
   return (
     <>
-      <OpenFileButton documentId={documentId} />
+      <OpenFileButton />
       <Button
         variant="outline"
         disabled={busy || rereading}
