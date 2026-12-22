@@ -1,0 +1,186 @@
+import type { DocumentType } from '@/lib/iaat/document-types'
+
+export type FieldKind = 'text' | 'name' | 'date' | 'money' | 'percent' | 'list'
+/** Red, green and blue text in the template. */
+export type Importance = 'essential' | 'supporting' | 'minor'
+export type SectionId = 'firm' | 'advice' | 'client' | 'partner' | 'product'
+
+export type FieldDef = {
+  id: string
+  section: SectionId
+  label: string
+  kind: FieldKind
+  importance: Importance
+  /** What to look for. Sent to the AI. */
+  guidance: string
+  /** Preferred source first. Decides which value is shown when documents disagree. */
+  sources: DocumentType[]
+  options?: readonly string[]
+  /** The report's own wording may be kept when nothing on the list fits. */
+  allowOffList?: boolean
+  /** Always an interpretation, so it is never shown as simply "Found". */
+  judgement?: boolean
+  /** Row in the Core Extraction tab. */
+  row: number
+}
+
+const YES_NO = ['Yes', 'No'] as const
+const MARITAL = ['Single', 'Married', 'Civil partners', 'Divorced', 'Widowed/ered', 'Co-habiting', 'Other'] as const
+const EMPLOYMENT = ['Employed', 'Self-employed', 'Unemployed', 'Retired', 'Other'] as const
+const TAX = ['Nil rate', 'Basic rate', 'Higher rate', 'Additional rate'] as const
+const HEALTH = ['Good', 'Fair', 'Poor'] as const
+const OWNER = ['Client', 'Spouse/partner', 'Joint'] as const
+export const PRODUCT_TYPES = [
+  'I - DFM / DIM',
+  'I - EIS / SEIS / VCT',
+  'I - GIA / ETF / IT / OEIC / UT',
+  'I - Inv Bond (Offshore)',
+  'I - Inv Bond (Onshore)',
+  'I - ISA (Non cash)',
+  'I - NMPI (UCIS / SPV)',
+  'I - Other',
+  'I - P2P / Crowdfunding',
+  'I - SCARP',
+  'I - Structured Deposit',
+  'P - Other',
+  'P - PPP / Stakeholder',
+  'P - ROPS',
+  'P - Section 32',
+  'P - SIPP',
+  'P - GPP',
+] as const
+
+const REPORT: DocumentType[] = ['suitability_report', 'client_agreement', 'fee_agreement']
+const FACTS: DocumentType[] = ['fact_find', 'meeting_notes', 'suitability_report']
+const PRODUCT: DocumentType[] = ['suitability_report', 'illustration', 'research']
+
+type Spec = Omit<FieldDef, 'section' | 'sources' | 'importance'> & Partial<Pick<FieldDef, 'sources' | 'importance'>>
+
+function section(id: SectionId, sources: DocumentType[], importance: Importance, specs: Spec[]): FieldDef[] {
+  return specs.map((s) => ({ sources, importance, ...s, section: id }))
+}
+
+const FIRM = section('firm', REPORT, 'supporting', [
+  { id: 'firm_name', row: 7, label: 'Firm / Network name', kind: 'name', guidance: 'The advice firm the adviser works for. Use its trading name as printed.' },
+  { id: 'firm_frn', row: 8, label: 'FRN', kind: 'text', guidance: 'The advice firm\'s own FCA Firm Reference Number (6 or 7 digits). Not the number of a product provider, platform or network.' },
+  { id: 'firm_ar', row: 9, label: 'AR (if different)', kind: 'name', guidance: 'Only when the firm is an Appointed Representative of another firm and says so: the name of the Appointed Representative.', importance: 'minor' },
+  { id: 'firm_status', row: 10, label: 'Advice status', kind: 'list', options: ['Independent', 'Restricted'], guidance: 'Whether the firm says its advice is independent or restricted.' },
+  { id: 'adviser_name', row: 14, label: 'Adviser name', kind: 'name', guidance: 'The individual adviser who gave the advice and is named on the Suitability Report. Not a paraplanner, researcher or the author of another report.' },
+  { id: 'adviser_irn', row: 15, label: 'Adviser reference (IRN)', kind: 'text', guidance: 'The adviser\'s FCA Individual Reference Number, for example ABC01234. Not a report or client reference.' },
+])
+
+const ADVICE = section('advice', REPORT, 'essential', [
+  { id: 'advice_date', row: 18, label: 'Date of advice', kind: 'date', sources: ['suitability_report'], guidance: 'The date of the Suitability Report itself. Not a meeting, illustration or print date.' },
+  { id: 'advice_basis', row: 19, label: 'Initial advice or ongoing review?', kind: 'list', options: ['Initial advice', 'Ongoing review'], judgement: true, importance: 'minor', sources: ['suitability_report'], guidance: 'The report should say if it is a periodic review of existing advice. New recommendations for a client the firm did not already review regularly are initial advice.' },
+  { id: 'kyc_date', row: 20, label: 'Date of last KYC at time of advice', kind: 'date', sources: ['fact_find'], guidance: 'Return EVERY dated completion or update recorded inside the Fact Find, one value each, including dates against individual entries such as "updated 13/05/2026". In note write "completed" or "updated". Do not include meeting dates, dates of birth, future dates or product dates. Use the Fact Find only.' },
+  { id: 'replacement', row: 21, label: 'Does advice include replacement business?', kind: 'list', options: YES_NO, judgement: true, sources: ['suitability_report'], guidance: 'Yes if the advice moves money out of an existing product into another one (transfer, switch, replace), in full or in part.' },
+  { id: 'insistent', row: 22, label: 'Was the client treated as insistent?', kind: 'list', options: YES_NO, judgement: true, importance: 'minor', sources: ['suitability_report', 'meeting_notes'], guidance: 'Only answer if a document mentions an insistent client or customer, or the client going ahead against advice. If it is never mentioned, return not_found.' },
+  { id: 'initial_basis', row: 23, label: 'Initial advice charge basis', kind: 'text', importance: 'supporting', judgement: true, guidance: '"Contingent" if the initial charge is only payable when the recommendation goes ahead (for example, taken from the transferred money with nothing payable otherwise). "Non-contingent" if it is payable regardless. Answer only when a document supports it.' },
+  { id: 'initial_pounds', row: 24, label: 'Initial advice charge (£)', kind: 'money', guidance: 'The adviser\'s total initial charge in pounds for this advice. If a document splits it between transfers, add its parts together, mark that value inferred and quote each part. Never return a part as its own value.' },
+  { id: 'initial_percent', row: 25, label: 'Initial advice charge (%)', kind: 'percent', guidance: 'The adviser\'s initial charge as a percentage of the amount invested. Return each different figure found in any document.' },
+  { id: 'ongoing_pounds', row: 26, label: 'Ongoing advice charge (£)', kind: 'money', guidance: 'The adviser\'s ongoing charge in pounds PER YEAR, for the first year. Ignore projected charges for later years. If only a monthly figure is given, return the annual equivalent as inferred and say so.' },
+  { id: 'ongoing_percent', row: 27, label: 'Ongoing advice charge (%)', kind: 'percent', guidance: 'The adviser\'s ongoing charge as a percentage per year. Adviser charge only, not product, platform or fund charges.' },
+])
+
+const person = (who: string) => ({
+  surname: `${who} surname. If it is redacted or masked, return unreadable.`,
+  first: `${who} first name. If it is redacted or masked, return unreadable.`,
+  dob: `${who} date of birth. If it is redacted or masked, return unreadable. Never work it out from an age.`,
+  marital: `${who} marital status, matched to the list.`,
+  employment: `${who} current employment status at the date of advice, matched to the list.`,
+  tax: `${who} highest income tax band at the date of advice. 0% is Nil rate, 20% Basic rate, 40% Higher rate, 45% Additional rate. If the documents point to different bands, including a note about how income is taxed, return each one as a separate value.`,
+  resident: `Whether ${who.toLowerCase()} is resident in the UK. Living at a UK address or paying UK tax supports Yes as inferred.`,
+  health: `${who} state of health, matched to the list. Use Good only when a document says so or records no health problems.`,
+  healthNotes: `Any health conditions recorded for ${who.toLowerCase()}, in one or two sentences using the document's own facts. Return not_found if none are recorded.`,
+  dependents: `Anyone financially dependent on ${who.toLowerCase()}, in brief. If a document says there are none, write "None".`,
+  vulnerable: `Whether the firm records ${who.toLowerCase()} as vulnerable. Do not make your own assessment.`,
+  vulnerableNotes: `What the documents record about ${who.toLowerCase()}'s vulnerability, in brief. Return not_found if nothing is recorded.`,
+})
+
+function personFields(id: 'client' | 'partner', who: string): FieldDef[] {
+  const g = person(who)
+  const p = (name: string) => `${id}_${name}`
+  return section(id, FACTS, 'essential', [
+    { id: p('surname'), row: 40, label: 'Surname', kind: 'name', guidance: g.surname },
+    { id: p('first_name'), row: 41, label: 'First name', kind: 'name', guidance: g.first },
+    { id: p('dob'), row: 42, label: 'Date of birth', kind: 'date', guidance: g.dob },
+    { id: p('marital'), row: 43, label: 'Marital status', kind: 'list', options: MARITAL, guidance: g.marital },
+    { id: p('employment'), row: 44, label: 'Employment status', kind: 'list', options: EMPLOYMENT, guidance: g.employment },
+    { id: p('tax'), row: 45, label: 'Current tax rate', kind: 'list', options: TAX, guidance: g.tax },
+    { id: p('resident'), row: 46, label: 'UK Resident', kind: 'list', options: YES_NO, guidance: g.resident },
+    { id: p('health'), row: 47, label: 'Health status', kind: 'list', options: HEALTH, guidance: g.health },
+    { id: p('health_notes'), row: 48, label: 'Notes on health (if not good)', kind: 'text', guidance: g.healthNotes, importance: 'supporting' },
+    { id: p('dependents'), row: 50, label: 'Notes on any dependents', kind: 'text', guidance: g.dependents },
+    { id: p('vulnerable'), row: 52, label: 'Is the client considered vulnerable?', kind: 'list', options: YES_NO, guidance: g.vulnerable },
+    { id: p('vulnerable_notes'), row: 53, label: 'Notes on vulnerability', kind: 'text', guidance: g.vulnerableNotes, importance: 'supporting' },
+  ])
+}
+
+const CLIENT: FieldDef[] = [
+  ...section('client', ['suitability_report', 'fact_find'], 'essential', [
+    { id: 'life_basis', row: 37, label: 'Was the advice on a single or joint life basis?', kind: 'list', options: ['Single', 'Joint'], judgement: true, guidance: 'Who the recommendation is for. Joint only when the recommendation is made to two people together. A partner appearing in the Fact Find or cashflow does not make the advice joint.' },
+  ]),
+  ...personFields('client', 'The client\'s'),
+]
+const PARTNER = personFields('partner', 'The client\'s partner\'s')
+
+const COST_RULE = 'As a percentage. Never include the adviser\'s charge. Never split a combined figure yourself: if only a combined cost is given, return not_found and say so in reason.'
+
+const PRODUCTS = section('product', PRODUCT, 'essential', [
+  { id: 'p_type', row: 179, label: 'Product type', kind: 'list', options: PRODUCT_TYPES, allowOffList: true, guidance: 'Match to the list. "P -" are pensions, "I -" are investments. A personal pension that allows self-investment or is described as a SIPP is P - SIPP. If nothing fits, use the document\'s own wording.' },
+  { id: 'p_lump', row: 180, label: 'Investment amount - lump sum', kind: 'money', guidance: 'The one-off amount going into this product. If several transfers make up the amount, add them together, mark it inferred and quote each one.' },
+  { id: 'p_regular', row: 181, label: 'Investment amount - Regular contributions', kind: 'money', guidance: 'Regular contributions recommended into this product. Put the frequency in note. Use 0 only when a document says there are none.' },
+  { id: 'p_owner', row: 182, label: 'Product owner', kind: 'list', options: OWNER, guidance: 'Who will own the product.' },
+  { id: 'p_provider', row: 183, label: 'Provider name', kind: 'name', guidance: 'The company that provides the product.' },
+  { id: 'p_workplace', row: 184, label: 'Is this the client\'s workplace scheme?', kind: 'list', options: YES_NO, guidance: 'Yes only if this recommended product is the client\'s current employer\'s scheme.' },
+  { id: 'p_initial', row: 185, label: 'Initial product cost (%)', kind: 'percent', guidance: `The product or wrapper's own one-off cost. ${COST_RULE}` },
+  { id: 'p_ongoing', row: 186, label: 'Ongoing product cost (%)', kind: 'percent', guidance: `The product or wrapper's own yearly cost, when shown separately from platform and fund costs. ${COST_RULE}` },
+  { id: 'p_on_platform', row: 187, label: 'Is product held on a platform?', kind: 'list', options: YES_NO, guidance: 'Whether the product is held on an investment platform. A platform charge for the product supports Yes.' },
+  { id: 'p_platform', row: 188, label: 'Name of platform', kind: 'name', guidance: 'The platform\'s name. Return not_found if the product is not on a platform or it is not named.' },
+  { id: 'p_platform_initial', row: 189, label: 'Initial platform cost (%)', kind: 'percent', importance: 'supporting', guidance: `The platform's one-off cost. ${COST_RULE}` },
+  { id: 'p_platform_ongoing', row: 190, label: 'Ongoing platform cost (%)', kind: 'percent', importance: 'supporting', guidance: `The platform's yearly cost. ${COST_RULE}` },
+  { id: 'p_dim', row: 191, label: 'Has a DIM been recommended?', kind: 'list', options: YES_NO, judgement: true, guidance: 'Yes only when a discretionary investment manager (DIM or DFM) will manage the money. Multi-asset or smoothed funds from a provider are not a DIM.' },
+  { id: 'p_dim_name', row: 192, label: 'Name of DIM', kind: 'name', guidance: 'The discretionary investment manager\'s name. Return not_found if there is none.' },
+  { id: 'p_dim_initial', row: 193, label: 'Initial DIM cost (%)', kind: 'percent', importance: 'supporting', guidance: `The discretionary manager's one-off cost. ${COST_RULE}` },
+  { id: 'p_dim_ongoing', row: 194, label: 'Ongoing DIM cost (%)', kind: 'percent', importance: 'supporting', guidance: `The discretionary manager's yearly cost. ${COST_RULE}` },
+  { id: 'p_fund_initial', row: 195, label: 'Initial underlying investment cost (%)', kind: 'percent', guidance: `One-off cost of the underlying funds. ${COST_RULE}` },
+  { id: 'p_fund_ongoing', row: 196, label: 'Ongoing underlying investment cost (%)', kind: 'percent', guidance: `Yearly cost of the underlying funds or portfolio. ${COST_RULE}` },
+  { id: 'p_cost_notes', row: 197, label: 'Additional comments on costs', kind: 'text', importance: 'supporting', guidance: 'Anything about this product\'s costs that the separate cost questions cannot show, such as combined figures, discounts or tiers. In brief.' },
+  { id: 'p_nmpi', row: 198, label: 'Are NMPIs or non-standard investments recommended?', kind: 'list', options: YES_NO, judgement: true, guidance: 'Whether any non-mainstream pooled investment or non-standard investment (such as unregulated schemes, unlisted shares or overseas property) is recommended in this product. If the recommended funds are named and all are mainstream funds, No as inferred.' },
+  { id: 'p_nmpi_name', row: 199, label: 'Name of NMPI or non-standard investment', kind: 'name', guidance: 'Its name. Return not_found if there is none.' },
+  { id: 'p_nmpi_provider', row: 200, label: 'Name of provider', kind: 'name', guidance: 'The provider of the non-mainstream or non-standard investment. Return not_found if there is none.' },
+  { id: 'p_nmpi_notes', row: 201, label: 'Additional comments on NMPIs', kind: 'text', importance: 'supporting', guidance: 'Anything recorded about it. Return not_found if there is none.' },
+])
+
+export const CASE_FIELDS: FieldDef[] = [...FIRM, ...ADVICE, ...CLIENT, ...PARTNER]
+export const PRODUCT_FIELDS: FieldDef[] = PRODUCTS
+export const FIELD_BY_ID = new Map([...CASE_FIELDS, ...PRODUCT_FIELDS].map((f) => [f.id, f]))
+
+export const SECTION_TITLE: Record<SectionId, string> = {
+  firm: 'Firm and adviser',
+  advice: 'Advice details',
+  client: '1. Client facts',
+  partner: '1. Partner facts',
+  product: '8. Recommended products',
+}
+
+/** Questions that only apply when another answer is "Yes". */
+export const DEPENDS_ON: Record<string, string> = {
+  p_platform: 'p_on_platform',
+  p_platform_initial: 'p_on_platform',
+  p_platform_ongoing: 'p_on_platform',
+  p_dim_name: 'p_dim',
+  p_dim_initial: 'p_dim',
+  p_dim_ongoing: 'p_dim',
+  p_nmpi_name: 'p_nmpi',
+  p_nmpi_provider: 'p_nmpi',
+  p_nmpi_notes: 'p_nmpi',
+}
+
+export const MAX_PRODUCTS = 5
+
+export const productKey = (fieldId: string, productId: string) => `${fieldId}@${productId}`
+
+export function fieldForKey(key: string): FieldDef | undefined {
+  return FIELD_BY_ID.get(key.split('@')[0])
+}

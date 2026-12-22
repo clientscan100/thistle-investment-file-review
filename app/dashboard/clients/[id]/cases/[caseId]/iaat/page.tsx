@@ -1,0 +1,142 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { Download } from 'lucide-react'
+import { z } from 'zod'
+import { Breadcrumbs } from '@/components/app/breadcrumbs'
+import { PageHeader } from '@/components/app/page-header'
+import { DocumentSetup, type SetupDocument } from '@/components/iaat/document-setup'
+import { FillAgainButton } from '@/components/iaat/fill-again-button'
+import { FillingProgress } from '@/components/iaat/filling-progress'
+import { ReviewWorkspace } from '@/components/iaat/review-workspace'
+import { Button } from '@/components/ui/button'
+import { requireMember } from '@/lib/auth/session'
+import { formatDateTime } from '@/lib/format'
+import { suggestDocumentType, type DocumentType } from '@/lib/iaat/document-types'
+import { loadExtraction, loadReviews } from '@/lib/iaat/load'
+import type { UsedDocument } from '@/lib/iaat/types'
+
+export const metadata = { title: 'IAAT sheet' }
+
+const STALE_RUNNING_MS = 6 * 60 * 1000
+
+type CurrentDocument = SetupDocument & { readAt: string | null }
+
+/** True when documents were added, removed, re-read or re-labelled after the sheet was filled in. */
+function documentsChanged(used: UsedDocument[], current: CurrentDocument[]) {
+  const included = current.filter((d) => d.included && d.ready)
+  return (
+    included.length !== used.length ||
+    included.some((d) => !used.some((u) => u.id === d.id && u.type === d.type && u.readAt === d.readAt))
+  )
+}
+
+export default async function IaatPage({ params }: { params: Promise<{ id: string; caseId: string }> }) {
+  const { id, caseId } = await params
+  const uuid = z.string().uuid()
+  if (!uuid.safeParse(id).success || !uuid.safeParse(caseId).success) notFound()
+  const { supabase } = await requireMember()
+
+  const [{ data: kase }, { data: rows }, extraction, reviews] = await Promise.all([
+    supabase.from('cases').select('case_ref, clients(legal_entity_name), projects(project_ref)').eq('id', caseId).eq('client_id', id).maybeSingle(),
+    supabase
+      .from('client_documents')
+      .select('id, name, extraction_status, extracted_at, content_markdown, review_type, review_included')
+      .eq('case_id', caseId)
+      .order('created_at'),
+    loadExtraction(supabase, caseId),
+    loadReviews(supabase, caseId),
+  ])
+  if (!kase) notFound()
+  const client = kase.clients as unknown as { legal_entity_name: string } | null
+  const project = kase.projects as unknown as { project_ref: string } | null
+  const caseHref = `/dashboard/clients/${id}/cases/${caseId}`
+
+  const documents: CurrentDocument[] = (rows ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    type: (r.review_type as DocumentType | null) ?? suggestDocumentType(r.name, r.content_markdown),
+    included: r.review_included,
+    ready: r.extraction_status === 'done' && Boolean(r.content_markdown),
+    readAt: r.extracted_at,
+  }))
+  const setup: SetupDocument[] = documents.map(({ readAt: _readAt, ...d }) => d)
+
+  const running = extraction?.status === 'running' && Date.now() - Date.parse(extraction.startedAt) < STALE_RUNNING_MS
+  const failure = extraction?.status === 'failed' ? extraction.error : extraction?.status === 'running' && !running ? 'The last attempt did not finish. Please try again.' : null
+  const result = extraction?.result ?? null
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={
+          <Breadcrumbs
+            items={[
+              { label: 'Clients', href: '/dashboard' },
+              { label: client?.legal_entity_name ?? 'Client', href: `/dashboard/clients/${id}` },
+              ...(project ? [{ label: project.project_ref, href: `/dashboard/clients/${id}` }] : []),
+              { label: `Case ${kase.case_ref}`, href: caseHref },
+            ]}
+          />
+        }
+        title="IAAT sheet"
+        description={
+          result && !running
+            ? `Firm and adviser, advice details, client facts and recommended products. Filled in ${formatDateTime(extraction?.finishedAt)}.`
+            : 'Firm and adviser, advice details, client facts and recommended products.'
+        }
+        actions={
+          result && !running ? (
+            <>
+              <FillAgainButton caseId={caseId} documents={setup} />
+              <Button asChild>
+                <a href={`/api/cases/${caseId}/iaat/export`} download>
+                  <Download aria-hidden="true" />
+                  Download Excel
+                </a>
+              </Button>
+            </>
+          ) : null
+        }
+      />
+      <div className="flex flex-col gap-4 px-6 py-6 lg:px-10">
+        {failure && !running ? (
+          <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {failure}
+          </p>
+        ) : null}
+        {running ? (
+          <FillingProgress progress={extraction?.progress ?? null} />
+        ) : result ? (
+          <>
+            {documentsChanged(result.documents, documents) ? (
+              <p role="status" className="rounded-md border border-warning/40 bg-warning-muted px-4 py-3 text-sm text-warning-foreground">
+                The documents in this case have changed since the sheet was filled in. Fill it in again to bring it up to date.
+              </p>
+            ) : null}
+            <ReviewWorkspace key={extraction?.finishedAt} caseId={caseId} caseHref={caseHref} result={result} reviews={reviews} />
+          </>
+        ) : documents.length ? (
+          <section aria-labelledby="setup-heading" className="flex max-w-4xl flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 id="setup-heading" className="font-serif text-lg font-semibold text-brand">
+                Check the documents
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
+                The type decides which document is trusted first when they disagree. Leave out old versions and anything that is not needed.
+              </p>
+            </div>
+            <DocumentSetup caseId={caseId} documents={setup} submitLabel="Fill in the sheet" />
+          </section>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            This case has no documents yet.{' '}
+            <Link href={caseHref} className="font-medium text-primary underline underline-offset-4">
+              Upload some first
+            </Link>
+            .
+          </p>
+        )}
+      </div>
+    </>
+  )
+}
