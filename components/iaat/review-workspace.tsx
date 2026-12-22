@@ -6,13 +6,13 @@ import { AddProductButton, RemovedProducts, RemoveProductButton } from '@/compon
 import { SourcePanel } from '@/components/iaat/source-panel'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { MAX_PRODUCTS, SECTION_TITLE, type SectionId } from '@/lib/iaat/fields'
-import { buildSheet, productReviewKey, type Evidence, type IaatResult, type Review, type SheetItem } from '@/lib/iaat/types'
+import { basisOf, buildSheet, productReviewKey, type Evidence, type IaatResult, type Review, type SheetItem } from '@/lib/iaat/types'
 import { cn } from '@/lib/utils'
 
 type Filter = 'decide' | 'unchecked' | 'all'
 
 const WIDE_SCREEN = '(min-width: 1024px)'
-const CASE_SECTIONS: SectionId[] = ['firm', 'advice', 'client', 'partner']
+const CASE_SECTIONS: SectionId[] = ['firm', 'advice', 'client', 'partner', 'objectives', 'expenditure', 'retirement']
 
 type Group = { id: string; title: string; productId?: string; items: SheetItem[] }
 
@@ -24,13 +24,14 @@ function firstEvidence(groups: Group[]): Evidence | null {
 const isUnchecked = (i: SheetItem) => !i.review && i.answer?.status !== 'not_needed'
 
 export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId: string; caseHref: string; result: IaatResult; reviews: Review[] }) {
-  const { groups, products } = useMemo(() => {
+  const { groups, products, basis } = useMemo(() => {
     const sheet = buildSheet(result, reviews)
     const all: Group[] = [
       ...CASE_SECTIONS.map((s) => ({ id: s, title: SECTION_TITLE[s], items: sheet.caseItems.filter((i) => i.field.section === s) })),
       ...sheet.products.map((p, i) => ({ id: p.id, title: `Product ${i + 1}: ${p.name}`, productId: p.id, items: p.items })),
     ]
-    return { groups: all, products: sheet.products }
+    const basis = { current: basisOf(sheet.caseItems, 'current'), retirement: basisOf(sheet.caseItems, 'retirement') }
+    return { groups: all, products: sheet.products, basis }
   }, [result, reviews])
 
   const items = groups.flatMap((g) => g.items)
@@ -105,6 +106,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
                       caseId={caseId}
                       item={item}
                       adviceDate={adviceDate}
+                      basis={item.field.period ? basis[item.field.period] : null}
                       selected={selected}
                       onShowSource={showSource}
                       onDecided={() => list.current?.focus({ preventScroll: true })}

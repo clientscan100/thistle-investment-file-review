@@ -1,7 +1,7 @@
 import 'server-only'
 
 import type { RawAnswer } from '@/lib/iaat/ask'
-import { DEPENDS_ON, productKey, type FieldDef } from '@/lib/iaat/fields'
+import { DEPENDS_ON, MAX_OBJECTIVES, productKey, type FieldDef } from '@/lib/iaat/fields'
 import { locateQuote, type SourceDocument } from '@/lib/iaat/sources'
 import { formatSource, type Answer, type Candidate, type Evidence } from '@/lib/iaat/types'
 import { ageOn, displayValue, isOffList, normaliseValue, quoteStates, sameValue } from '@/lib/iaat/values'
@@ -9,7 +9,7 @@ import { ageOn, displayValue, isOffList, normaliseValue, quoteStates, sameValue 
 /** Notes are written in the reader's own words, so two versions of the same fact are not a conflict. */
 const isComparable = (field: FieldDef) => field.kind !== 'text'
 
-const blank = (status: Answer['status'], reason: string | null = null): Answer => ({ status, value: null, reason, candidates: [], warnings: [] })
+export const blankAnswer = (status: Answer['status'], reason: string | null = null): Answer => ({ status, value: null, reason, candidates: [], warnings: [] })
 
 type Checked = { candidates: Candidate[]; rejected: string[] }
 
@@ -52,12 +52,14 @@ function mergeParts(field: FieldDef, candidates: Candidate[]): Candidate[] {
   return [{ ...best, evidence: [...best.evidence, ...others.flatMap((c) => c.evidence)], note: `Also shown in parts: ${parts}.` }]
 }
 
+/** 0 for the question's preferred type of document, then 1, 2 and so on. */
+export function sourceRank(field: FieldDef, documents: SourceDocument[], e: Evidence) {
+  const i = field.sources.indexOf(documents.find((d) => d.id === e.documentId)!.type)
+  return i < 0 ? field.sources.length : i
+}
+
 function sortByPreference(field: FieldDef, candidates: Candidate[], documents: SourceDocument[]) {
-  const typeOf = new Map(documents.map((d) => [d.id, d.type]))
-  const rank = (e: Evidence) => {
-    const i = field.sources.indexOf(typeOf.get(e.documentId)!)
-    return i < 0 ? field.sources.length : i
-  }
+  const rank = (e: Evidence) => sourceRank(field, documents, e)
   for (const c of candidates) c.evidence.sort((a, b) => rank(a) - rank(b))
   return candidates.sort((a, b) => rank(a.evidence[0]) - rank(b.evidence[0]))
 }
@@ -98,7 +100,7 @@ export function resolveAnswer(
 
   if (!candidates.length) {
     const unreadable = first?.outcome === 'unreadable' || second?.outcome === 'unreadable'
-    return { ...blank(unreadable ? 'unreadable' : 'not_found', first?.reason ?? null), warnings }
+    return { ...blankAnswer(unreadable ? 'unreadable' : 'not_found', first?.reason ?? null), warnings }
   }
 
   const best = candidates[0]
@@ -122,11 +124,11 @@ export function resolveAnswer(
 /** Date of last KYC = the last Fact Find update on or before the advice. */
 export function applyKycRule(kyc: Answer, adviceDate: string | null, documents: SourceDocument[]): Answer {
   const factFinds = new Set(documents.filter((d) => d.type === 'fact_find').map((d) => d.id))
-  if (!factFinds.size) return blank('not_found', 'There is no Fact Find in this case.')
+  if (!factFinds.size) return blankAnswer('not_found', 'There is no Fact Find in this case.')
   const dated = kyc.candidates.filter((c) => c.evidence.some((e) => factFinds.has(e.documentId)))
   const usable = dated.filter((c) => !adviceDate || c.value <= adviceDate).sort((a, b) => b.value.localeCompare(a.value))
   if (!usable.length) {
-    return blank('not_found', dated.length ? 'Every date in the Fact Find is after the date of advice.' : 'The Fact Find does not show when it was completed or updated.')
+    return blankAnswer('not_found', dated.length ? 'Every date in the Fact Find is after the date of advice.' : 'The Fact Find does not show when it was completed or updated.')
   }
   const later = dated.length - usable.length
   return {
@@ -141,12 +143,12 @@ export function applyKycRule(kyc: Answer, adviceDate: string | null, documents: 
 /** Never mentioned = "No", but only when every document could be read in full. */
 export function applyInsistentRule(answer: Answer, documents: SourceDocument[]): Answer {
   if (answer.value !== null) return answer
-  if (!documents.some((d) => d.type === 'suitability_report')) return blank('not_found', 'There is no Suitability Report in this case.')
+  if (!documents.some((d) => d.type === 'suitability_report')) return blankAnswer('not_found', 'There is no Suitability Report in this case.')
   const unread = documents.filter((d) => d.hasUnreadableParts)
   if (unread.length) {
-    return blank('not_found', `Not mentioned, but part of the ${unread.map((d) => d.label).join(' and the ')} could not be read, so it cannot be ruled out.`)
+    return blankAnswer('not_found', `Not mentioned, but part of the ${unread.map((d) => d.label).join(' and the ')} could not be read, so it cannot be ruled out.`)
   }
-  return { ...blank('worked_out', 'Not mentioned in any document.'), value: 'No' }
+  return { ...blankAnswer('worked_out', 'Not mentioned in any document.'), value: 'No' }
 }
 
 /* ---------- Cross-checks between answers ---------- */
@@ -204,6 +206,11 @@ export function crossCheck(answers: Record<string, Answer>, productIds: string[]
     if (age < 18 || age > 105) warn(answers[id], `This would make them ${age} at the time of advice.`)
   }
 
+  for (let n = 1; n <= MAX_OBJECTIVES; n += 1) {
+    const needed = answers[`obj_${n}_date`]
+    if (advice && needed?.value && needed.value < advice) warn(needed, 'This is before the date of advice.')
+  }
+
   for (const id of productIds) checkRepeatedCosts(answers, id)
 
   const lumps = productIds.map((id) => numberOf(answers[productKey('p_lump', id)]))
@@ -227,22 +234,22 @@ export function markNotNeeded(answers: Record<string, Answer>, productIds: strin
     for (const [child, parent] of Object.entries(DEPENDS_ON)) {
       const childKey = productKey(child, id)
       if (answers[productKey(parent, id)]?.value === 'No' && answers[childKey]?.value === null) {
-        answers[childKey] = blank('not_needed', 'The question above was answered "No".')
+        answers[childKey] = blankAnswer('not_needed', 'The question above was answered "No".')
       }
     }
   }
   for (const who of ['client', 'partner']) {
     if (answers[`${who}_health`]?.value === 'Good' && answers[`${who}_health_notes`]?.value === null) {
-      answers[`${who}_health_notes`] = blank('not_needed', 'Health was recorded as good.')
+      answers[`${who}_health_notes`] = blankAnswer('not_needed', 'Health was recorded as good.')
     }
     if (answers[`${who}_vulnerable`]?.value === 'No' && answers[`${who}_vulnerable_notes`]?.value === null) {
-      answers[`${who}_vulnerable_notes`] = blank('not_needed', 'Not recorded as vulnerable.')
+      answers[`${who}_vulnerable_notes`] = blankAnswer('not_needed', 'Not recorded as vulnerable.')
     }
   }
 }
 
 export function partnerNotNeeded(): Answer {
-  return blank('not_needed', 'The advice is for one person.')
+  return blankAnswer('not_needed', 'The advice is for one person.')
 }
 
 export function sourceList(answer: Answer): string {

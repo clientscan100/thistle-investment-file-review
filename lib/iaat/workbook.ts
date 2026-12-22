@@ -6,10 +6,14 @@ import JSZip from 'jszip'
 import type { FieldDef } from '@/lib/iaat/fields'
 import { SECTION_TITLE } from '@/lib/iaat/fields'
 import {
+  basisOf,
   buildSheet,
+  filledSections,
   formatSource,
+  perText,
   reviewIsOutdated,
   STATUS_LABEL,
+  type Basis,
   type Evidence,
   type IaatResult,
   type Review,
@@ -41,6 +45,13 @@ const EXAMPLE_CELLS = [
 ]
 
 const STYLE = { heading: '499', header: '497', body: '498' }
+
+const LINE_HEIGHT = 15
+/** The most Excel allows. */
+const MAX_ROW_HEIGHT = 409
+/** Rows where text can run to several lines, with roughly how many characters fit across their merged cells. */
+const LONG_TEXT_ROWS: Record<number, number> = { 67: 200, 68: 200, 69: 200, 70: 200, 71: 200, 73: 260 }
+const EXPENDITURE_COMMENTS = { cell: 'G114', row: 114, charactersPerLine: 260 }
 
 function range(column: string, from: number, to: number) {
   return Array.from({ length: to - from + 1 }, (_, i) => `${column}${from + i}`)
@@ -99,6 +110,16 @@ class SheetEditor {
     this.xml = this.xml.replace(cell.full, `<c r="${ref}" s="${style ?? cell.style}"><v>${value}</v></c>`)
   }
 
+  /** Excel does not grow a row to fit wrapped text in merged cells, so long answers would be cut off. */
+  fitRow(row: number, text: string, charactersPerLine: number) {
+    const lines = text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / charactersPerLine)), 0)
+    if (lines < 2) return
+    const height = Math.min(MAX_ROW_HEIGHT, lines * LINE_HEIGHT + 2)
+    this.xml = this.xml.replace(new RegExp(`<row r="${row}"[^>]*>`), (tag) =>
+      tag.replace(/ (?:ht|customHeight)="[^"]*"/g, '').replace(/>$/, ` ht="${height}" customHeight="1">`),
+    )
+  }
+
   /** Saved results belong to the example answers. Excel recalculates every formula when the file opens. */
   dropSavedResults() {
     this.xml = this.xml.replace(/(<c r="[A-Z]+\d+"[^>]*?) t="(?:str|e|b)"([^>]*>(?=<f))/g, '$1$2').replace(/(<\/f>|<f[^>]*\/>)<v>[^<]*<\/v>/g, '$1')
@@ -130,8 +151,16 @@ function shortSource(item: SheetItem): string {
   return item.review && item.value !== null ? 'Entered by reviewer' : ''
 }
 
-function cellFor(field: FieldDef): { value: string; source: string } {
-  const right = field.section === 'firm' || field.section === 'partner'
+/** Null when the amounts for this period have nowhere to go, because it is not known if they are monthly or annual. */
+function cellFor(field: FieldDef, basis: Basis | null): { value: string; source: string | null } | null {
+  if (field.commentLabel) return { value: EXPENDITURE_COMMENTS.cell, source: null }
+  if (field.column) return { value: `${field.column.value}${field.row}`, source: field.column.source && `${field.column.source}${field.row}` }
+  const right = field.section === 'firm' || field.section === 'partner' || field.section === 'retirement'
+  if (field.annualRow) {
+    if (!basis) return null
+    const row = basis === 'Annually' ? field.annualRow : field.row
+    return right ? { value: `Y${row}`, source: `AG${row}` } : { value: `G${row}`, source: `Q${row}` }
+  }
   return right ? { value: `Y${field.row}`, source: `AG${field.row}` } : { value: `G${field.row}`, source: `Q${field.row}` }
 }
 
@@ -152,8 +181,11 @@ function noteFor(item: SheetItem): string | null {
 }
 
 function addNotes(comments: string, drawing: string, notes: { ref: string; text: string }[]) {
+  // A cell can only hold one note.
+  const byCell = new Map<string, string[]>()
+  for (const n of notes) byCell.set(n.ref, [...(byCell.get(n.ref) ?? []), n.text])
   const taken = new Set([...comments.matchAll(/<comment ref="([A-Z]+\d+)"/g)].map((m) => m[1]))
-  const fresh = notes.filter((n) => !taken.has(n.ref))
+  const fresh = [...byCell].filter(([ref]) => !taken.has(ref)).map(([ref, texts]) => ({ ref, text: texts.join('\n\n') }))
   if (!fresh.length) return { comments, drawing }
 
   const authorId = (comments.match(/<author>/g) ?? []).length
@@ -262,14 +294,37 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
   EXAMPLE_CELLS.forEach((ref) => sheet.clear(ref))
   if (projectRef) sheet.text(PROJECT_CELL, projectRef)
 
+  const comments: string[] = []
+  // An objective shares its page reference with its amount and date.
+  const caseSources = new Map<string, Set<string>>()
   for (const item of caseItems) {
-    const cell = cellFor(item.field)
-    writeValue(sheet, cell.value, item)
+    const { field } = item
+    const basis = field.period ? basisOf(caseItems, field.period) : null
+    const cell = cellFor(field, basis)
+    audit.push(auditRow(SECTION_TITLE[field.section], item))
+    if (!cell) {
+      if (item.value !== null) {
+        const basisCell = field.section === 'retirement' ? 'Y103' : 'G103'
+        notes.push({ ref: basisCell, text: `FileTrace: ${field.label} of ${displayValue(field, item.value)} is not in the sheet, because this question is blank.` })
+      }
+      continue
+    }
     const source = shortSource(item)
-    if (source) sheet.text(cell.source, source)
+    if (field.commentLabel) {
+      if (item.value !== null) comments.push(`${field.commentLabel}: ${displayValue(field, item.value)}${field.period ? perText(basis) : ''}${source ? ` (${source})` : ''}`)
+    } else {
+      writeValue(sheet, cell.value, item)
+      if (item.value !== null && LONG_TEXT_ROWS[field.row] && field.kind === 'text') sheet.fitRow(field.row, item.value, LONG_TEXT_ROWS[field.row])
+      if (source && cell.source) caseSources.set(cell.source, new Set([...(caseSources.get(cell.source) ?? []), ...source.split('; ')]))
+    }
     const note = noteFor(item)
-    if (note) notes.push({ ref: cell.value, text: note })
-    audit.push(auditRow(SECTION_TITLE[item.field.section], item))
+    if (note) notes.push({ ref: cell.value, text: field.commentLabel ? `${field.commentLabel}\n${note}` : note })
+  }
+  for (const [ref, sources] of caseSources) sheet.text(ref, [...sources].join('; '))
+  if (comments.length) {
+    const text = comments.join('\n')
+    sheet.text(EXPENDITURE_COMMENTS.cell, text)
+    sheet.fitRow(EXPENDITURE_COMMENTS.row, text, EXPENDITURE_COMMENTS.charactersPerLine)
   }
 
   const inSheet = products.slice(0, PRODUCT_COLUMNS.length)
@@ -295,7 +350,7 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
   const summary = [
     `Filled from ${result.documents.map((d) => `${d.label} (${d.name})`).join(', ')}.`,
     `Documents read ${filledAt}. ${left === 0 ? 'Nothing is waiting for a decision.' : `${left} ${left === 1 ? 'answer is' : 'answers are'} still waiting for a decision.`}`,
-    'Sections filled: firm and adviser, advice details, 1 (client facts) and 8 (recommended products). The other sections are blank.',
+    `Sections filled: ${filledSections(result).map((s) => SECTION_TITLE[s]).join(', ')}, ${SECTION_TITLE.product}. The other sections are blank.`,
   ]
   const tooMany = [...result.extraProducts, ...products.slice(PRODUCT_COLUMNS.length).map((p) => p.name)]
   if (tooMany.length) summary.push(`The sheet has room for five products. Not included: ${tooMany.join(', ')}.`)

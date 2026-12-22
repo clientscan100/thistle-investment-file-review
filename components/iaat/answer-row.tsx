@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDateTime } from '@/lib/format'
-import { formatSource, reviewIsOutdated, type Candidate, type Evidence, type SheetItem } from '@/lib/iaat/types'
+import { formatSource, perText, reviewIsOutdated, type Basis, type Candidate, type Evidence, type SheetItem } from '@/lib/iaat/types'
 import { ageOn, displayValue } from '@/lib/iaat/values'
 import { cn } from '@/lib/utils'
 
@@ -20,6 +20,7 @@ export function AnswerRow({
   caseId,
   item,
   adviceDate,
+  basis,
   selected,
   onShowSource,
   onDecided,
@@ -27,6 +28,8 @@ export function AnswerRow({
   caseId: string
   item: SheetItem
   adviceDate: string | null
+  /** Whether this amount is monthly or annual. Null when that does not apply or is not known. */
+  basis: Basis | null
   selected: Evidence | null
   onShowSource: (evidence: Evidence) => void
   onDecided: () => void
@@ -47,9 +50,14 @@ export function AnswerRow({
   const accept = (value: string | null) => run(() => decideAnswer(caseId, item.key, value))
   const outdated = reviewIsOutdated(review, answer)
   const best = answer?.candidates[0]
-  const others = answer?.candidates.slice(1) ?? []
+  // The auditor may have picked a different answer, so the source shown has to belong to the one in use.
+  const current = answer?.candidates.find((c) => c.value === item.value)
+  const others = answer?.candidates.filter((c) => c !== current) ?? []
+  const isFoundAnswer = item.value === (answer?.value ?? null)
   const isAge = field.id === 'client_dob' || field.id === 'partner_dob'
-  const foundText = displayValue(field, answer?.value ?? null)
+  const show = (value: string | null) => (value === null ? '' : `${displayValue(field, value)}${perText(basis)}`)
+  const foundText = show(answer?.value ?? null)
+  const missingBasis = Boolean(field.period && !basis && item.value !== null)
 
   return (
     <li className="flex flex-col gap-3 px-4 py-4">
@@ -69,20 +77,25 @@ export function AnswerRow({
       </div>
 
       {editing ? (
-        <AnswerEditor item={item} pending={pending} onCancel={() => setEditing(false)} onSave={accept} />
+        <AnswerEditor item={item} basis={basis} pending={pending} onCancel={() => setEditing(false)} onSave={accept} />
       ) : (
         <>
           <p className={cn('whitespace-pre-line break-words text-base font-medium leading-relaxed', item.value === null && 'font-normal text-muted-foreground')}>
-            {item.value === null ? 'Blank' : displayValue(field, item.value)}
+            {item.value === null ? 'Blank' : show(item.value)}
             {isAge && item.value && adviceDate ? <span className="font-normal text-muted-foreground"> (age {ageOn(item.value, adviceDate)} at the time of advice)</span> : null}
           </p>
 
+          {missingBasis ? (
+            <p className="text-sm leading-relaxed text-warning-foreground">
+              {'Answer "Captured monthly or annually?" for this section, or this amount will be left out of the Excel sheet.'}
+            </p>
+          ) : null}
           {outdated ? (
             <p className="text-sm leading-relaxed text-warning-foreground">
               The documents now give {foundText ? `"${foundText}"` : 'no answer'}, which is different from when this was decided.
             </p>
           ) : null}
-          {best ? <Sources candidate={best} selected={selected} onShowSource={onShowSource} /> : null}
+          {current ? <Sources candidate={current} selected={selected} onShowSource={onShowSource} /> : null}
 
           {others.length ? (
             <div className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning-muted/50 p-3">
@@ -90,11 +103,11 @@ export function AnswerRow({
               <ul className="flex flex-col gap-2">
                 {others.map((c) => (
                   <li key={c.value} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <span className="text-sm font-medium">{displayValue(field, c.value)}</span>
+                    <span className="text-sm font-medium">{show(c.value)}</span>
                     <Sources candidate={c} selected={selected} onShowSource={onShowSource} />
                     {review ? null : (
                       <Button size="sm" variant="outline" className="ml-auto" disabled={pending} onClick={() => accept(c.value)}>
-                        Use this<span className="sr-only"> answer: {displayValue(field, c.value)}</span>
+                        Use this<span className="sr-only"> answer: {show(c.value)}</span>
                       </Button>
                     )}
                   </li>
@@ -103,8 +116,8 @@ export function AnswerRow({
             </div>
           ) : null}
 
-          {answer?.reason ? <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{answer.reason}</p> : null}
-          {best?.note && !answer?.reason ? <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{best.note}</p> : null}
+          {answer?.reason && isFoundAnswer ? <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{answer.reason}</p> : null}
+          {best?.note && !answer?.reason && isFoundAnswer ? <p className="text-sm leading-relaxed text-muted-foreground text-pretty">{best.note}</p> : null}
           {answer?.warnings.map((w) => (
             <p key={w} className="text-sm leading-relaxed text-warning-foreground text-pretty">
               {w}
@@ -169,21 +182,24 @@ const OWN_WORDS = '__own_words__'
 
 function AnswerEditor({
   item,
+  basis,
   pending,
   onCancel,
   onSave,
 }: {
   item: SheetItem
+  basis: Basis | null
   pending: boolean
   onCancel: () => void
   onSave: (value: string | null) => void
 }) {
   const { field } = item
   const id = useId()
+  const hintId = field.hint ? `${id}-hint` : undefined
   const [value, setValue] = useState(item.value ?? '')
   const onList = !field.options || value === '' || field.options.includes(value)
   const [ownWords, setOwnWords] = useState(!onList)
-  const unit = field.kind === 'money' ? 'in pounds' : field.kind === 'percent' ? 'as a percentage' : null
+  const unit = field.kind === 'money' ? `in pounds${perText(basis)}` : field.kind === 'percent' ? 'as a percentage' : null
 
   return (
     <form
@@ -207,7 +223,7 @@ function AnswerEditor({
             } else setValue(v === LEAVE_BLANK ? '' : v)
           }}
         >
-          <SelectTrigger id={id} className="w-full max-w-sm">
+          <SelectTrigger id={id} aria-describedby={hintId} className="w-full max-w-sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -221,12 +237,13 @@ function AnswerEditor({
           </SelectContent>
         </Select>
       ) : field.kind === 'text' ? (
-        <Textarea id={id} autoFocus rows={4} maxLength={5000} value={value} onChange={(e) => setValue(e.target.value)} />
+        <Textarea id={id} aria-describedby={hintId} autoFocus rows={4} maxLength={5000} value={value} onChange={(e) => setValue(e.target.value)} />
       ) : (
         <div className="flex max-w-sm items-center gap-2">
           {field.kind === 'money' ? <span aria-hidden="true">£</span> : null}
           <Input
             id={id}
+            aria-describedby={hintId}
             autoFocus
             type={field.kind === 'date' ? 'date' : 'text'}
             inputMode={field.kind === 'money' || field.kind === 'percent' ? 'decimal' : undefined}
@@ -234,8 +251,18 @@ function AnswerEditor({
             onChange={(e) => setValue(e.target.value)}
           />
           {field.kind === 'percent' ? <span aria-hidden="true">%</span> : null}
+          {basis ? (
+            <span aria-hidden="true" className="shrink-0 text-sm text-muted-foreground">
+              {perText(basis)}
+            </span>
+          ) : null}
         </div>
       )}
+      {field.hint ? (
+        <p id={hintId} className="text-sm leading-relaxed text-muted-foreground text-pretty">
+          {field.hint}
+        </p>
+      ) : null}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={pending}>
           Save

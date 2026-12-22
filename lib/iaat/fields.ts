@@ -3,7 +3,8 @@ import type { DocumentType } from '@/lib/iaat/document-types'
 export type FieldKind = 'text' | 'name' | 'date' | 'money' | 'percent' | 'list'
 /** Red, green and blue text in the template. */
 export type Importance = 'essential' | 'supporting' | 'minor'
-export type SectionId = 'firm' | 'advice' | 'client' | 'partner' | 'product'
+export type SectionId = 'firm' | 'advice' | 'client' | 'partner' | 'objectives' | 'expenditure' | 'retirement' | 'product'
+export type Period = 'current' | 'retirement'
 
 export type FieldDef = {
   id: string
@@ -22,6 +23,18 @@ export type FieldDef = {
   judgement?: boolean
   /** Row in the Core Extraction tab. */
   row: number
+  /** Row used instead when the spending is captured annually. */
+  annualRow?: number
+  /** Set when the answer is not in the usual column for its section. */
+  column?: { value: string; source: string | null }
+  /** The sheet has no cell for this, so it is written into the section's comments after these words. */
+  commentLabel?: string
+  /** An amount that is monthly or annual, depending on the answer for this period. */
+  period?: Period
+  /** Answered together by a reader of its own rather than one question at a time. */
+  reader?: 'objectives' | 'expenditure'
+  /** Shown while the auditor is changing the answer. */
+  hint?: string
 }
 
 const YES_NO = ['Yes', 'No'] as const
@@ -152,7 +165,52 @@ const PRODUCTS = section('product', PRODUCT, 'essential', [
   { id: 'p_nmpi_notes', row: 201, label: 'Additional comments on NMPIs', kind: 'text', importance: 'supporting', guidance: 'Anything recorded about it. Return not_found if there is none.' },
 ])
 
-export const CASE_FIELDS: FieldDef[] = [...FIRM, ...ADVICE, ...CLIENT, ...PARTNER]
+export const MAX_OBJECTIVES = 5
+const FIRST_OBJECTIVE_ROW = 67
+
+const OBJECTIVES = section('objectives', ['suitability_report', 'fact_find', 'meeting_notes'], 'supporting', [
+  { id: 'obj_approach', row: 62, label: 'Approach to capturing objectives?', kind: 'list', options: ['Generic', 'Freetext'], importance: 'minor', judgement: true, guidance: 'How the firm recorded the client\'s objectives. Generic when they are ticked or chosen from standard statements. Freetext when they are written out for this client.' },
+  { id: 'obj_prioritised', row: 63, label: 'Has the adviser prioritised objectives?', kind: 'list', options: YES_NO, judgement: true, guidance: 'Yes only when a document clearly ranks the client\'s objectives, such as a number, a score or "high, medium, low" against each one. A plain list, or an empty priority box on a form, is No as inferred. For No, quote where the objectives are set out.' },
+  ...Array.from({ length: MAX_OBJECTIVES }, (_, i): Spec[] => {
+    const n = i + 1
+    const row = FIRST_OBJECTIVE_ROW + i
+    return [
+      { id: `obj_${n}`, row, label: `Priority ${n} objective`, kind: 'text', importance: n <= 3 ? 'essential' : 'supporting', reader: 'objectives', column: { value: 'G', source: 'AG' }, guidance: '' },
+      { id: `obj_${n}_amount`, row, label: `Priority ${n}: amount wanted`, kind: 'money', reader: 'objectives', column: { value: 'U', source: 'AG' }, guidance: '' },
+      { id: `obj_${n}_date`, row, label: `Priority ${n}: date needed`, kind: 'date', reader: 'objectives', column: { value: 'Z', source: 'AG' }, guidance: '' },
+    ]
+  }).flat(),
+  { id: 'obj_comments', row: 73, label: 'Additional comments', kind: 'text', reader: 'objectives', column: { value: 'G', source: null }, guidance: '' },
+])
+
+const SPENDING_SOURCES: DocumentType[] = ['fact_find', 'meeting_notes', 'suitability_report']
+const COMMENTS_ROW = 114
+const BASIS_HINT = 'This decides which rows of the sheet the amounts go in. It does not convert them, so change the amounts too if they need it.'
+
+function spending(period: Period): Spec[] {
+  const now = period === 'current'
+  const id = (name: string) => `exp_${now ? 'cur' : 'ret'}_${name}`
+  const when = now ? 'current' : 'retirement'
+  const essential: Importance = now ? 'essential' : 'supporting'
+  const common = { kind: 'money', reader: 'expenditure', period, guidance: '' } as const
+  return [
+    { id: id('basis'), row: 103, label: 'Captured monthly or annually?', kind: 'list', options: ['Monthly', 'Annually'], importance: essential, reader: 'expenditure', hint: BASIS_HINT, guidance: '' },
+    { ...common, id: id('all'), row: COMMENTS_ROW, label: `Total for all ${when} spending`, importance: essential, commentLabel: `All ${when} spending, including discretionary` },
+    { ...common, id: id('total'), row: 104, label: 'Stated total without discretionary spending, if no full breakdown', importance: essential, hint: 'If this is filled in, the sheet uses it instead of the breakdown.' },
+    { ...common, id: id('basic'), row: 105, annualRow: 110, label: 'Basic cost of living' },
+    { ...common, id: id('lifestyle'), row: 106, annualRow: 111, label: 'Lifestyle expenditure' },
+    { ...common, id: id('discretionary'), row: 108, annualRow: 113, label: 'Discretionary / savings' },
+  ]
+}
+
+const EXPENDITURE = section('expenditure', SPENDING_SOURCES, 'supporting', [
+  { id: 'exp_captured', row: 100, label: 'Has the adviser captured detail on the client\'s expenditure plans in retirement?', kind: 'list', options: YES_NO, importance: 'essential', judgement: true, guidance: 'Yes when any document records what the client expects to spend or needs to live on in retirement. General hopes with no figure or spending plan are No.' },
+  ...spending('current'),
+  { id: 'exp_changes', row: COMMENTS_ROW, label: 'Planned changes to expenditure', kind: 'text', commentLabel: 'Planned changes', guidance: 'Any change to the client\'s spending the documents expect, with the amount and date where given, such as a loan ending. One or two sentences using the documents\' own facts. Return not_found if none are recorded.' },
+])
+const RETIREMENT = section('retirement', SPENDING_SOURCES, 'supporting', spending('retirement'))
+
+export const CASE_FIELDS: FieldDef[] = [...FIRM, ...ADVICE, ...CLIENT, ...PARTNER, ...OBJECTIVES, ...EXPENDITURE, ...RETIREMENT]
 export const PRODUCT_FIELDS: FieldDef[] = PRODUCTS
 export const FIELD_BY_ID = new Map([...CASE_FIELDS, ...PRODUCT_FIELDS].map((f) => [f.id, f]))
 
@@ -161,6 +219,9 @@ export const SECTION_TITLE: Record<SectionId, string> = {
   advice: 'Advice details',
   client: '1. Client facts',
   partner: '1. Partner facts',
+  objectives: '2. Objectives',
+  expenditure: '5. Current expenditure',
+  retirement: '5. Retirement expenditure',
   product: '8. Recommended products',
 }
 
