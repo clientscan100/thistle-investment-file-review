@@ -27,8 +27,11 @@ async function extractImage(bytes: Uint8Array, mimeType: string): Promise<Extrac
     kind: b.kind,
     markdown: b.markdown,
     confidence: b.confidence,
-    origin: 'ai',
-    verified: false,
+    source: 'ai_vision',
+    verification: b.kind === 'figure' ? 'image_described' : 'ai_read_unverified',
+    mismatchDetail: null,
+    lineStart: null,
+    lineEnd: null,
   }))
   const gaps: GapDraft[] = (page?.gaps ?? []).map((g) => ({ page: 1, kind: g.kind, location: g.location || 'Image', description: g.description }))
   const total = blocks.reduce((n, b) => n + b.markdown.length, 0)
@@ -57,7 +60,7 @@ function extractPlainText(bytes: Uint8Array): ExtractionDraft {
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean)
-    .map((markdown) => ({ page: null, kind: 'paragraph' as const, markdown, confidence: 1, origin: 'file_text' as const, verified: true }))
+    .map((markdown) => ({ page: null, kind: 'paragraph' as const, markdown, confidence: 1, source: 'file_text' as const, verification: 'from_pdf_text' as const, mismatchDetail: null, lineStart: null, lineEnd: null }))
   return { method: 'text', blocks, gaps: [], pages: [], pagesTotal: null }
 }
 

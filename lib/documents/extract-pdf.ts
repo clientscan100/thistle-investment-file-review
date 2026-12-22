@@ -1,34 +1,17 @@
 import 'server-only'
 
 import { PDFDocument } from 'pdf-lib'
-import { extractText, getDocumentProxy } from 'unpdf'
+import { analysePdf, pageText, type PageAnalysis, type TextLine } from '@/lib/documents/pdf-text'
 import type { OnProgress } from '@/lib/documents/progress'
-import type { BlockDraft, ExtractionDraft, GapDraft, PageSummary } from '@/lib/documents/report'
-import { buildReference, findMissing, MIN_REFERENCE_TOKENS, supportRatio, type Reference } from '@/lib/documents/verify'
-import { mapLimit, readPages, type AiPage } from '@/lib/documents/vision'
+import type { BlockDraft, BlockKind, ExtractionDraft, GapDraft, PageSummary } from '@/lib/documents/report'
+import { findMissingCells } from '@/lib/documents/verify'
+import { mapLimit, readPages, readSections, type AiSection } from '@/lib/documents/vision'
 
 const CHUNK_PAGES = 3
 const CONCURRENCY = 5
-const MAX_RETRY_PAGES = 12
-/** Pages below this share of the PDF's own text are read a second time. */
-const RETRY_BELOW_COVERAGE = 0.95
-const GAP_BELOW_COVERAGE = 0.92
-const MIN_MISSING_TO_FLAG = 3
-const VERIFIED_AT = 0.97
-const REVIEW_BELOW_SUPPORT = 0.85
+const MAX_LISTED_CELLS = 8
 
-type PageResult = { blocks: BlockDraft[]; gaps: GapDraft[] }
-
-async function textLayer(bytes: Uint8Array): Promise<string[] | null> {
-  try {
-    const pdf = await getDocumentProxy(new Uint8Array(bytes))
-    const { text } = await extractText(pdf, { mergePages: false })
-    return text
-  } catch (error) {
-    console.warn('[extract] no text layer', error instanceof Error ? error.message : error)
-    return null
-  }
-}
+type Chunk = { type: 'digital' | 'image_only'; pages: number[] }
 
 async function subPdf(source: PDFDocument, indices: number[]): Promise<Uint8Array> {
   const out = await PDFDocument.create()
@@ -37,47 +20,136 @@ async function subPdf(source: PDFDocument, indices: number[]): Promise<Uint8Arra
   return out.save()
 }
 
-function toResult(page: AiPage, pageNumber: number): PageResult {
-  return {
-    blocks: page.blocks.map((b) => ({
-      page: pageNumber,
-      kind: b.kind,
-      markdown: b.markdown,
-      confidence: b.confidence,
-      origin: 'ai' as const,
-      verified: false,
-    })),
-    gaps: page.gaps.map((g) => ({ page: pageNumber, kind: g.kind, location: g.location || `Page ${pageNumber}`, description: g.description })),
-  }
+function describeRange(pages: number[]) {
+  return pages.length === 1 ? `Page ${pages[0]}` : `Pages ${pages[0]} to ${pages[pages.length - 1]}`
 }
 
-/** Cross-checks each block against the PDF's own text and caps or lifts its confidence accordingly. */
-function verifyPage(result: PageResult, reference: Reference | null) {
-  if (!reference) return { coverage: null as number | null, missing: [] as string[] }
-  for (const block of result.blocks) {
-    if (block.kind === 'figure') continue
-    const support = supportRatio(block.markdown, reference)
-    if (support === null) continue
-    if (support >= VERIFIED_AT) {
-      block.verified = true
-      block.confidence = Math.max(block.confidence, 0.98)
-    } else {
-      block.confidence = Math.min(block.confidence, support)
-      if (support < REVIEW_BELOW_SUPPORT) block.note = 'Some words or numbers here do not appear in the PDF’s own text. Check against the original.'
+function tableMarkdown(rows: string[][]) {
+  const width = Math.max(...rows.map((r) => r.length))
+  const cell = (value: string) => value.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim()
+  const line = (row: string[]) => `| ${Array.from({ length: width }, (_, i) => cell(row[i] ?? '')).join(' | ')} |`
+  return [line(rows[0]), `| ${Array.from({ length: width }, () => '---').join(' | ')} |`, ...rows.slice(1).map(line)].join('\n')
+}
+
+function joinLines(kind: BlockKind, lines: TextLine[]) {
+  const texts = lines.map((l) => l.text)
+  return kind === 'heading' || kind === 'paragraph' || kind === 'table' ? texts.join(' ') : texts.join('  \n')
+}
+
+const draft = (page: number, kind: BlockKind, markdown: string, confidence: number, lines: TextLine[], extra: Partial<BlockDraft> = {}): BlockDraft => ({
+  page,
+  kind,
+  markdown,
+  confidence,
+  source: 'pdf_text',
+  verification: 'from_pdf_text',
+  mismatchDetail: null,
+  lineStart: lines.length ? lines[0].n : null,
+  lineEnd: lines.length ? lines[lines.length - 1].n : null,
+  ...extra,
+})
+
+function expandRanges(ranges: { from: number; to: number }[], max: number) {
+  const out = new Set<number>()
+  for (const { from, to } of ranges) {
+    const start = Math.max(1, Math.min(from, to))
+    const end = Math.min(max, Math.max(from, to))
+    for (let n = start; n <= end; n += 1) out.add(n)
+  }
+  return [...out].sort((a, b) => a - b)
+}
+
+/** Turns the model's grouping of a digital page into sections whose text is the page's own lines. */
+function buildDigitalBlocks(analysis: PageAnalysis, sections: AiSection[]): BlockDraft[] {
+  const { page, lines } = analysis
+  const claimed = new Set<number>()
+  const keyed: { key: number; block: BlockDraft }[] = []
+  const fullText = pageText(lines)
+  let lastKey = 0
+
+  for (const section of sections) {
+    const numbers = expandRanges(section.ranges, lines.length).filter((n) => !claimed.has(n))
+    const own = numbers.map((n) => lines[n - 1])
+    numbers.forEach((n) => claimed.add(n))
+
+    if (section.kind === 'image_or_chart') {
+      const description = section.description ?? 'Image or chart'
+      const key = own.length ? own[0].n : lastKey + 0.5
+      lastKey = key
+      keyed.push({
+        key,
+        block: draft(page, 'figure', description, section.confidence, own, {
+          source: 'ai_vision',
+          verification: 'image_described',
+          note: 'Described by AI. Its contents are not checked against the file.',
+        }),
+      })
+      continue
     }
+
+    if (!own.length) continue
+    const key = own[0].n
+    lastKey = key
+    const kind: BlockKind = section.kind
+
+    if (kind === 'table' && section.rows) {
+      const missing = findMissingCells(section.rows, fullText, own.map((l) => l.text).join(' '))
+      const markdown = tableMarkdown(section.rows)
+      if (missing.length) {
+        const listed = missing.slice(0, MAX_LISTED_CELLS).map((c) => `"${c}"`).join(', ')
+        keyed.push({
+          key,
+          block: draft(page, kind, markdown, section.confidence, own, {
+            source: 'ai_vision',
+            verification: 'mismatch',
+            mismatchDetail: `${missing.length} cell${missing.length === 1 ? '' : 's'} not found in the page's own text: ${listed}${missing.length > MAX_LISTED_CELLS ? ', and more' : ''}.`,
+          }),
+        })
+      } else {
+        keyed.push({ key, block: draft(page, kind, markdown, section.confidence, own) })
+      }
+      continue
+    }
+
+    keyed.push({ key, block: draft(page, kind, joinLines(kind, own), section.confidence, own) })
   }
-  return { coverage: null, missing: [] }
+
+  /* Anything the model left out is kept, so no line of the file's own text is dropped. */
+  let run: TextLine[] = []
+  const flush = () => {
+    if (!run.length) return
+    keyed.push({
+      key: run[0].n,
+      block: draft(page, 'other', joinLines('other', run), 0.5, run, { note: 'The AI did not place these lines in a section, so they are shown as they are in the file.' }),
+    })
+    run = []
+  }
+  for (const line of lines) {
+    if (claimed.has(line.n)) flush()
+    else run.push(line)
+  }
+  flush()
+
+  return keyed.sort((a, b) => a.key - b.key).map((k) => k.block)
 }
 
-function coverageFor(result: PageResult, pageText: string, reference: Reference | null) {
-  if (!reference) return { coverage: null as number | null, missing: [] as string[] }
-  const extraction = buildReference(result.blocks.map((b) => b.markdown).join('\n'))
-  const report = findMissing(pageText, extraction)
-  return { coverage: report.coverage, missing: report.missing }
+/** Used when the model could not group a page: the whole page's own text as one section. */
+function ungroupedBlocks(analysis: PageAnalysis): BlockDraft[] {
+  if (!analysis.lines.length) return []
+  return [
+    draft(analysis.page, 'other', joinLines('other', analysis.lines), 0.5, analysis.lines, {
+      note: 'The AI could not group this page, so its text is shown as one section. Use Read again to retry.',
+    }),
+  ]
 }
 
 export async function extractPdf(bytes: Uint8Array, deadline: number, onProgress?: OnProgress): Promise<ExtractionDraft> {
-  const texts = await textLayer(bytes)
+  let analysis: PageAnalysis[] | null = null
+  try {
+    analysis = await analysePdf(bytes)
+  } catch (error) {
+    console.warn('[extract] could not read the text layer', error instanceof Error ? error.message : error)
+  }
 
   let source: PDFDocument | null = null
   try {
@@ -85,156 +157,106 @@ export async function extractPdf(bytes: Uint8Array, deadline: number, onProgress
   } catch (error) {
     console.warn('[extract] pdf-lib could not open the file', error instanceof Error ? error.message : error)
   }
-  const pageCount = source?.getPageCount() ?? texts?.length ?? 0
+  const pageCount = source?.getPageCount() ?? analysis?.length ?? 0
 
-  const results = new Map<number, PageResult>()
-  const gaps: GapDraft[] = []
-
-  const chunks: { start: number; count: number }[] = []
-  if (source) {
-    for (let start = 1; start <= pageCount; start += CHUNK_PAGES) chunks.push({ start, count: Math.min(CHUNK_PAGES, pageCount - start + 1) })
-  } else {
-    chunks.push({ start: 1, count: Math.max(1, pageCount) })
+  const byPage = new Map<number, PageAnalysis>()
+  for (let page = 1; page <= pageCount; page += 1) {
+    byPage.set(page, analysis?.find((a) => a.page === page) ?? { page, type: 'image_only', lines: [], largestImageShare: 0 })
   }
+
+  const chunks: Chunk[] = []
+  for (const type of ['digital', 'image_only'] as const) {
+    const pages = [...byPage.values()].filter((a) => a.type === type).map((a) => a.page)
+    for (let i = 0; i < pages.length; i += CHUNK_PAGES) chunks.push({ type, pages: pages.slice(i, i + CHUNK_PAGES) })
+  }
+
+  const blocksByPage = new Map<number, BlockDraft[]>()
+  const handled = new Set<number>()
+  const gaps: GapDraft[] = []
 
   let pagesDone = 0
   const reportRead = () => onProgress?.({ stage: 'reading', unit: 'page', done: pagesDone, total: pageCount })
   reportRead()
 
   await mapLimit(chunks, CONCURRENCY, async (chunk) => {
-    const range = chunk.count === 1 ? `Page ${chunk.start}` : `Pages ${chunk.start} to ${chunk.start + chunk.count - 1}`
+    const range = describeRange(chunk.pages)
     if (Date.now() > deadline) {
-      gaps.push({ page: chunk.start, kind: 'not_processed', location: range, description: 'Ran out of time before these pages could be read.' })
+      gaps.push({ page: chunk.pages[0], kind: 'not_processed', location: range, description: 'Ran out of time before these pages could be read.' })
+      chunk.pages.forEach((p) => handled.add(p))
       return
     }
-    try {
-      const data = source
-        ? await subPdf(source, Array.from({ length: chunk.count }, (_, i) => chunk.start - 1 + i))
-        : new Uint8Array(bytes)
-      const pages = await readPages({ data, mediaType: 'application/pdf' }, { pageCount: chunk.count })
-      for (const p of pages) {
-        const number = chunk.start + Math.min(Math.max(p.page, 1), chunk.count) - 1
-        const next = toResult(p, number)
-        const existing = results.get(number)
-        if (existing) {
-          existing.blocks.push(...next.blocks)
-          existing.gaps.push(...next.gaps)
-        } else {
-          results.set(number, next)
-        }
+
+    const data = source ? await subPdf(source, chunk.pages.map((p) => p - 1)) : new Uint8Array(bytes)
+
+    if (chunk.type === 'digital') {
+      let grouped: Awaited<ReturnType<typeof readSections>> | null = null
+      try {
+        grouped = await readSections({ data }, chunk.pages.map((p) => ({ lines: byPage.get(p)!.lines })))
+      } catch (error) {
+        console.error('[extract] grouping failed', chunk.pages[0], error instanceof Error ? error.message : error)
       }
-    } catch (error) {
-      console.error('[extract] pages failed', chunk.start, error instanceof Error ? error.message : error)
-      gaps.push({ page: chunk.start, kind: 'not_processed', location: range, description: 'The AI could not read these pages. Use Read again to retry.' })
+      chunk.pages.forEach((page, index) => {
+        const entry = grouped?.find((g) => g.page === index + 1)
+        const analysisForPage = byPage.get(page)!
+        blocksByPage.set(page, entry ? buildDigitalBlocks(analysisForPage, entry.sections) : ungroupedBlocks(analysisForPage))
+        handled.add(page)
+      })
+    } else {
+      try {
+        const pages = await readPages({ data, mediaType: 'application/pdf' }, { pageCount: chunk.pages.length })
+        for (const p of pages) {
+          const page = chunk.pages[Math.min(Math.max(p.page, 1), chunk.pages.length) - 1]
+          const blocks: BlockDraft[] = p.blocks.map((b) => ({
+            page,
+            kind: b.kind,
+            markdown: b.markdown,
+            confidence: b.confidence,
+            source: 'ai_vision',
+            verification: b.kind === 'figure' ? 'image_described' : 'ai_read_unverified',
+            mismatchDetail: null,
+            lineStart: null,
+            lineEnd: null,
+          }))
+          blocksByPage.set(page, [...(blocksByPage.get(page) ?? []), ...blocks])
+          gaps.push(...p.gaps.map((g) => ({ page, kind: g.kind, location: g.location || `Page ${page}`, description: g.description })))
+          handled.add(page)
+        }
+      } catch (error) {
+        console.error('[extract] pages failed', chunk.pages[0], error instanceof Error ? error.message : error)
+        gaps.push({ page: chunk.pages[0], kind: 'not_processed', location: range, description: 'The AI could not read these pages. Use Read again to retry.' })
+        chunk.pages.forEach((p) => handled.add(p))
+      }
     }
-    pagesDone += chunk.count
+    pagesDone += chunk.pages.length
     reportRead()
   })
 
-  if (!results.size) return { method: 'pdf', blocks: [], gaps, pages: [], pagesTotal: pageCount || null }
-
-  const referenceFor = (page: number): { text: string; reference: Reference } | null => {
-    const text = texts?.[page - 1]
-    if (!text) return null
-    const reference = buildReference(text)
-    return reference.tokenCount >= MIN_REFERENCE_TOKENS ? { text, reference } : null
-  }
-
-  /* Check every page, then read again any page that appears to have missed text. */
-  const coverage = new Map<number, number | null>()
-  const missingByPage = new Map<number, string[]>()
-  const pageNumbers = [...results.keys()].sort((a, b) => a - b)
-
-  for (const page of pageNumbers) {
-    const result = results.get(page)!
-    const ref = referenceFor(page)
-    verifyPage(result, ref?.reference ?? null)
-    const c = ref ? coverageFor(result, ref.text, ref.reference) : { coverage: null, missing: [] }
-    coverage.set(page, c.coverage)
-    missingByPage.set(page, c.missing)
-  }
-
-  const retryPages = pageNumbers
-    .filter((p) => {
-      const c = coverage.get(p)
-      return c !== null && c !== undefined && c < RETRY_BELOW_COVERAGE && (missingByPage.get(p)?.length ?? 0) >= MIN_MISSING_TO_FLAG
-    })
-    .slice(0, MAX_RETRY_PAGES)
-
-  if (source && retryPages.length) {
-    let rechecked = 0
-    const reportCheck = () => onProgress?.({ stage: 'checking', unit: 'page', done: rechecked, total: retryPages.length })
-    reportCheck()
-    await mapLimit(retryPages, CONCURRENCY, async (page) => {
-      if (Date.now() > deadline) return
-      try {
-        const data = await subPdf(source!, [page - 1])
-        const [again] = await readPages({ data, mediaType: 'application/pdf' }, { pageCount: 1, missing: missingByPage.get(page) })
-        if (!again) return
-        const candidate = toResult(again, page)
-        const ref = referenceFor(page)
-        if (!ref) return
-        verifyPage(candidate, ref.reference)
-        const c = coverageFor(candidate, ref.text, ref.reference)
-        if ((c.coverage ?? 0) > (coverage.get(page) ?? 0)) {
-          results.set(page, candidate)
-          coverage.set(page, c.coverage)
-          missingByPage.set(page, c.missing)
-        }
-      } catch (error) {
-        console.warn('[extract] re-read failed', page, error instanceof Error ? error.message : error)
-      } finally {
-        rechecked += 1
-        reportCheck()
-      }
-    })
-  }
-
   const blocks: BlockDraft[] = []
   const pages: PageSummary[] = []
-
-  for (const page of pageNumbers) {
-    const result = results.get(page)!
-    blocks.push(...result.blocks)
-    gaps.push(...result.gaps)
-
-    const pageCoverage = coverage.get(page) ?? null
-    const missing = missingByPage.get(page) ?? []
-    if (pageCoverage !== null && pageCoverage < GAP_BELOW_COVERAGE && missing.length >= MIN_MISSING_TO_FLAG) {
-      gaps.push({
-        page,
-        kind: 'omitted',
-        location: `Page ${page}`,
-        description: `The PDF’s own text contains ${missing.length} words or numbers that are not in the extraction, including: ${missing.slice(0, 12).join(', ')}.`,
-      })
+  for (let page = 1; page <= pageCount; page += 1) {
+    const pageBlocks = blocksByPage.get(page) ?? []
+    if (!pageBlocks.length) {
+      if (!handled.has(page) || byPage.get(page)?.type === 'image_only') {
+        if (!gaps.some((g) => g.kind === 'not_processed' && g.page === page && g.location.includes(String(page)))) {
+          const inFailedRange = gaps.some((g) => g.kind === 'not_processed' && g.page !== null && g.page <= page && page <= g.page + CHUNK_PAGES - 1 && handled.has(g.page))
+          if (!inFailedRange) {
+            gaps.push({ page, kind: 'not_processed', location: `Page ${page}`, description: 'Nothing was read from this page. It may be blank, or it may have been missed.' })
+          }
+        }
+      }
+      continue
     }
-
-    let weighted = 0
-    let weight = 0
-    for (const b of result.blocks) {
-      const w = Math.max(20, b.markdown.length)
-      weighted += b.confidence * w
-      weight += w
-    }
-    const checked = pageCoverage !== null
+    blocks.push(...pageBlocks)
+    const type = byPage.get(page)!.type
+    const weight = pageBlocks.reduce((n, b) => n + Math.max(20, b.markdown.length), 0)
     pages.push({
       page,
-      confidence: weight ? weighted / weight : 0,
-      blocks: result.blocks.length,
-      checked,
-      coverage: pageCoverage,
+      confidence: pageBlocks.reduce((n, b) => n + b.confidence * Math.max(20, b.markdown.length), 0) / weight,
+      blocks: pageBlocks.length,
+      checked: type === 'digital',
+      coverage: type === 'digital' ? 1 : null,
+      type,
     })
-  }
-
-  const returned = new Set(pageNumbers)
-  const skipped = new Set(gaps.filter((g) => g.kind === 'not_processed').map((g) => g.page))
-  for (let p = 1; p <= pageCount; p += 1) {
-    if (!returned.has(p) && !skipped.has(p) && !chunks.some((c) => c.start === p && skipped.has(c.start))) {
-      const inFailedChunk = chunks.some((c) => p >= c.start && p < c.start + c.count && skipped.has(c.start))
-      if (!inFailedChunk) {
-        gaps.push({ page: p, kind: 'not_processed', location: `Page ${p}`, description: 'The AI returned nothing for this page. It may be blank, or it may have been missed.' })
-      }
-    }
   }
 
   return { method: 'pdf', blocks, gaps, pages, pagesTotal: pageCount || null }

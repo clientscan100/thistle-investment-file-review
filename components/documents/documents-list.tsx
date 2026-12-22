@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { FileText } from 'lucide-react'
-import { ConfidenceBadge } from '@/components/documents/confidence-badge'
 import { ExtractionStatusBadge, type ExtractionStatus } from '@/components/documents/extraction-status-badge'
 import { ReadingProgress } from '@/components/documents/reading-progress'
 import { useRefreshWhile } from '@/components/documents/use-refresh-while'
@@ -20,7 +19,8 @@ export type DocumentRow = {
   error: string | null
   characterCount: number
   truncated: boolean
-  confidence: number | null
+  /** Sections that did not match the file's text or were read by AI only. Null until the file is read. */
+  toCheck: number | null
   gapCount: number
   createdAt: string
 }
@@ -56,12 +56,20 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
               <ExtractionStatusBadge status={d.status} />
               {d.status === 'done' ? (
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                  {d.confidence !== null ? <ConfidenceBadge value={d.confidence} /> : null}
+                  {d.toCheck !== null ? (
+                    d.toCheck > 0 ? (
+                      <span className="rounded-md border border-warning/40 bg-warning-muted px-2 py-0.5 font-medium text-warning-foreground">
+                        {d.toCheck} to check
+                      </span>
+                    ) : (
+                      <span className="rounded-md border border-border bg-card px-2 py-0.5 font-medium text-foreground">Nothing to check</span>
+                    )
+                  ) : null}
                   {d.gapCount > 0 ? (
                     <span className="rounded-md border border-warning/40 bg-warning-muted px-2 py-0.5 font-medium text-warning-foreground">
                       {d.gapCount} not extracted
                     </span>
-                  ) : d.confidence === null ? (
+                  ) : d.toCheck === null ? (
                     <span>{d.characterCount.toLocaleString('en-GB')} characters</span>
                   ) : null}
                 </span>
