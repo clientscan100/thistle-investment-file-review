@@ -4,6 +4,8 @@
  * Safe to import from client and server code: types and pure helpers only.
  */
 
+import { hasEnoughToCompare } from '@/lib/documents/verify'
+
 export type BlockKind =
   | 'heading'
   | 'paragraph'
@@ -145,15 +147,17 @@ export const GAP_ADVICE: Record<GapKind, string> = {
   other: 'Check this against the original file.',
 }
 
-/** Share of the extracted characters that match the file's own text, 0 to 1. */
-export function confirmedShare(blocks: Pick<ExtractedBlock, 'markdown' | 'verified'>[]) {
-  let total = 0
-  let confirmed = 0
-  for (const b of blocks) {
-    total += b.markdown.length
-    if (b.verified) confirmed += b.markdown.length
-  }
-  return total > 0 ? confirmed / total : 0
+export type CheckStatus = 'matched' | 'mismatched' | 'not_compared'
+
+/**
+ * Outcome of comparing a block with the file's own text. Derived rather than
+ * stored, so it must follow the same skip rules as `verifyPage` in extract-pdf.
+ */
+export function checkStatus(block: ExtractedBlock, pages: PageSummary[]): CheckStatus {
+  if (block.verified) return 'matched'
+  const pageChecked = pages.some((p) => p.page === block.page && p.checked)
+  if (!pageChecked || block.kind === 'figure' || !hasEnoughToCompare(block.markdown)) return 'not_compared'
+  return 'mismatched'
 }
 
 type Weighted = Pick<ExtractedBlock, 'confidence' | 'markdown' | 'origin'>

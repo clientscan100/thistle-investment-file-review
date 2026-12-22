@@ -48,11 +48,19 @@ export function buildReference(text: string): Reference {
 /** Minimum tokens in a trusted source before a check means anything. */
 export const MIN_REFERENCE_TOKENS = 15
 
+const MIN_TOKENS_TO_COMPARE = 3
+
+/** False when a passage has too few words and numbers for a comparison to mean anything. */
+export function hasEnoughToCompare(text: string) {
+  const t = tokenize(text)
+  return t.numbers.length + t.words.length >= MIN_TOKENS_TO_COMPARE
+}
+
 /** Share of this text's words and numbers found in the reference. Null when there is too little to judge. */
 export function supportRatio(text: string, reference: Reference): number | null {
   const t = tokenize(text)
   const total = t.numbers.length + t.words.length
-  if (total < 3) return null
+  if (total < MIN_TOKENS_TO_COMPARE) return null
   let supported = 0
   for (const n of t.numbers) if (reference.numbers.has(n)) supported += 1
   for (const w of t.words) if (reference.squashed.includes(w)) supported += 1

@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 const STEPS = [
   { title: 'Upload', text: 'Drop a PDF, Word file, image or text file into the client’s case.' },
-  { title: 'See the results', text: 'The results open when the file has been read, with a confidence score for every section.' },
+  { title: 'See the results', text: 'The results open when the file has been read, with an estimated accuracy score for every section.' },
   { title: 'Check what matters', text: 'Gaps are listed, and unclear sections are marked so you know what to compare with the original.' },
 ]
 

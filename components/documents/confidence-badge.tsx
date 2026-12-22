@@ -22,7 +22,7 @@ export function ConfidenceBadge({ value, className }: { value: number; className
     >
       <span aria-hidden="true" className={cn('size-2 rounded-full', DOT[band])} />
       {formatConfidence(value)}
-      <span className="sr-only"> confidence, {BAND_LABEL[band]}</span>
+      <span className="sr-only"> reading accuracy, {BAND_LABEL[band]}</span>
     </span>
   )
 }
