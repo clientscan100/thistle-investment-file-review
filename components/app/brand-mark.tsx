@@ -2,15 +2,15 @@ import { cn } from '@/lib/utils'
 
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <span
+    // eslint-disable-next-line @next/next/no-img-element -- static SVG, no optimisation needed
+    <img
+      src="/brand/filetrace-mark.svg"
+      alt=""
       aria-hidden="true"
-      className={cn(
-        'flex size-8 items-center justify-center rounded-md bg-sidebar-indicator font-serif text-lg font-semibold text-brand',
-        className,
-      )}
-    >
-      F
-    </span>
+      width={33}
+      height={32}
+      className={cn('h-8 w-auto shrink-0', className)}
+    />
   )
 }
 
