@@ -79,11 +79,24 @@ export async function updateClientRecord(id: string, input: ClientInput): Promis
   return { ok: true }
 }
 
-export async function deleteClientRecord(id: string): Promise<ActionResult> {
+export async function deleteClientRecord(id: string, confirmation: string): Promise<ActionResult> {
   if (!z.string().uuid().safeParse(id).success) return { ok: false, error: 'Client not found.' }
+  const parsedConfirmation = z.string().max(200).safeParse(confirmation)
+  if (!parsedConfirmation.success) return { ok: false, error: 'Client name does not match.' }
   const c = await ctx()
   if (!c) return { ok: false, error: 'Please sign in again.' }
 
+  const { data: client, error: verificationError } = await c.supabase
+    .from('clients')
+    .select('legal_entity_name')
+    .eq('id', id)
+    .eq('company_id', c.membership.companyId)
+    .maybeSingle()
+  if (verificationError) return { ok: false, error: 'Could not verify the client. Please try again.' }
+  if (!client || client.legal_entity_name !== parsedConfirmation.data) {
+    return { ok: false, error: 'Client name does not match.' }
+  }
+  
   const { data: docs } = await c.supabase.from('client_documents').select('storage_path').eq('client_id', id)
   const { data, error } = await c.supabase.from('clients').delete().eq('id', id).select('id')
   if (error) return { ok: false, error: 'Could not delete the client. Please try again.' }
