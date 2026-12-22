@@ -89,6 +89,31 @@ export function findMissing(source: string, extraction: Reference): MissingRepor
   }
 }
 
+/** Lower case with every space removed, so a value matches even where the PDF splits or joins it differently. */
+function compact(text: string) {
+  return text.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+}
+
+/**
+ * Table cells that do not appear verbatim in the page's own text.
+ * A cell that wraps over several lines is accepted when every word of it is in the table's own lines.
+ */
+export function findMissingCells(rows: string[][], page: string, section: string): string[] {
+  const pageCompact = compact(page)
+  const sectionCompact = compact(section)
+  const missing: string[] = []
+  for (const row of rows) {
+    for (const cell of row) {
+      const value = compact(cell)
+      if (!value || pageCompact.includes(value)) continue
+      const words = cell.split(/\s+/).map(compact).filter(Boolean)
+      if (words.length > 1 && words.every((w) => sectionCompact.includes(w))) continue
+      missing.push(cell.trim())
+    }
+  }
+  return missing
+}
+
 const MASKED = /\*{4,}|x{6,}|█{3,}|\[\s*redacted\s*\]|\[\s*removed\s*\]/gi
 const UNCLEAR = /\[\s*(?:illegible|unclear)[^\]]*\]/gi
 

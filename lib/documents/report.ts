@@ -17,8 +17,20 @@ export type BlockKind =
   | 'header_footer'
   | 'other'
 
-/** `file_text` is read straight from the file's own text; `ai` is read by the model from an image or page. */
-export type BlockOrigin = 'file_text' | 'ai'
+/**
+ * Where a section's text came from. `pdf_text` is the PDF's own text layer,
+ * `file_text` is the text inside a Word or plain-text file, and `ai_vision` is
+ * text the model read from an image or scanned page.
+ */
+export type BlockSource = 'pdf_text' | 'file_text' | 'ai_vision'
+
+/**
+ * How far a section can be trusted.
+ * `from_pdf_text` is also used for Word and plain-text files, whose text is exact.
+ */
+export type Verification = 'from_pdf_text' | 'mismatch' | 'ai_read_unverified' | 'image_described'
+
+export type PageType = 'digital' | 'image_only'
 
 export type ExtractedBlock = {
   id: number
@@ -26,13 +38,24 @@ export type ExtractedBlock = {
   page: number | null
   kind: BlockKind
   markdown: string
-  /** 0 to 1. */
+  /** The AI's own score, 0 to 1. Used only to sort sections, never to rate them. */
   confidence: number
-  origin: BlockOrigin
-  /** True when the words and numbers were cross-checked against the file's own text layer. */
-  verified: boolean
+  source: BlockSource
+  verification: Verification
+  /** Which cells, numbers or words failed the check. Null unless `verification` is `mismatch`. */
+  mismatchDetail: string | null
+  /** Text-layer lines this section was built from (PDF digital pages only). */
+  lineStart: number | null
+  lineEnd: number | null
   note?: string
 }
+
+/** Stored reports from before text-layer reading carry `origin` and `verified` instead. */
+type LegacyBlock = Omit<ExtractedBlock, 'source' | 'verification' | 'mismatchDetail' | 'lineStart' | 'lineEnd'> &
+  Partial<Pick<ExtractedBlock, 'source' | 'verification' | 'mismatchDetail' | 'lineStart' | 'lineEnd'>> & {
+    origin?: 'file_text' | 'ai'
+    verified?: boolean
+  }
 
 export type GapKind =
   | 'illegible'
@@ -62,6 +85,8 @@ export type PageSummary = {
   checked: boolean
   /** Share of the PDF's own text found in the extraction, 0 to 1. Null when not checked. */
   coverage: number | null
+  /** How a PDF page was read. Missing on reports made before text-layer reading. */
+  type?: PageType
 }
 
 export type ExtractionMethod = 'docx' | 'pdf' | 'image' | 'text'
@@ -147,20 +172,45 @@ export const GAP_ADVICE: Record<GapKind, string> = {
   other: 'Check this against the original file.',
 }
 
-export type CheckStatus = 'matched' | 'mismatched' | 'not_compared'
-
-/**
- * Outcome of comparing a block with the file's own text. Derived rather than
- * stored, so it must follow the same skip rules as `verifyPage` in extract-pdf.
- */
-export function checkStatus(block: ExtractedBlock, pages: PageSummary[]): CheckStatus {
-  if (block.verified) return 'matched'
-  const pageChecked = pages.some((p) => p.page === block.page && p.checked)
-  if (!pageChecked || block.kind === 'figure' || !hasEnoughToCompare(block.markdown)) return 'not_compared'
-  return 'mismatched'
+/** A section the adviser should look at: it did not match the file's text, or only the AI has read it. */
+export function needsChecking(block: Pick<ExtractedBlock, 'verification'>) {
+  return block.verification === 'mismatch' || block.verification === 'ai_read_unverified'
 }
 
-type Weighted = Pick<ExtractedBlock, 'confidence' | 'markdown' | 'origin'>
+/** True for a PDF read before text-layer reading existed. Reading it again gives the newer result. */
+export function isOlderPdfReading(report: Pick<ExtractionReport, 'method' | 'pages'>) {
+  return report.method === 'pdf' && report.pages.length > 0 && report.pages.every((p) => !p.type)
+}
+
+/** Gives every block of an older stored report the fields the current view relies on. */
+export function normalizeReport(report: ExtractionReport): ExtractionReport {
+  const blocks = (report.blocks as LegacyBlock[]).map((b): ExtractedBlock => {
+    if (b.source && b.verification) {
+      return { ...b, source: b.source, verification: b.verification, mismatchDetail: b.mismatchDetail ?? null, lineStart: b.lineStart ?? null, lineEnd: b.lineEnd ?? null }
+    }
+    const exactText = b.origin === 'file_text'
+    const pageChecked = report.pages.some((p) => p.page === b.page && p.checked)
+    const verification: Verification =
+      b.verified || exactText
+        ? 'from_pdf_text'
+        : b.kind === 'figure'
+          ? 'image_described'
+          : pageChecked && hasEnoughToCompare(b.markdown)
+            ? 'mismatch'
+            : 'ai_read_unverified'
+    return {
+      ...b,
+      source: exactText ? (report.method === 'pdf' ? 'pdf_text' : 'file_text') : 'ai_vision',
+      verification,
+      mismatchDetail: null,
+      lineStart: null,
+      lineEnd: null,
+    }
+  })
+  return { ...report, blocks }
+}
+
+type Weighted = Pick<ExtractedBlock, 'confidence' | 'markdown' | 'source' | 'verification'>
 
 const MIN_WEIGHT = 20
 
@@ -181,8 +231,8 @@ export function computeStats(
     weighted += b.confidence * w
     weight += w
     characters += length
-    if (b.origin === 'file_text') exact += length
-    if (b.confidence < REVIEW_THRESHOLD) reviewBlocks += 1
+    if (b.source !== 'ai_vision') exact += length
+    if (needsChecking(b)) reviewBlocks += 1
   }
   const pagesRead = pagesTotal === null ? 0 : pages.length
   const coverage = pagesTotal && pagesTotal > 0 ? Math.min(1, pagesRead / pagesTotal) : 1

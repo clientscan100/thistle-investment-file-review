@@ -1,36 +1,33 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { AlertTriangle, Check, Copy, ScanText, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, ArrowDownUp, Check, Copy, ImageIcon, Info, ScanText, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { InfoTip } from '@/components/common/info-tip'
 import { BlockMarkdown } from '@/components/documents/block-markdown'
-import { ConfidenceBadge } from '@/components/documents/confidence-badge'
 import {
   GAP_ADVICE,
   GAP_LABEL,
-  REVIEW_THRESHOLD,
-  checkStatus,
-  confidenceBand,
-  formatConfidence,
-  type CheckStatus,
+  isOlderPdfReading,
+  needsChecking,
+  normalizeReport,
   type ExtractedBlock,
   type ExtractionGap,
   type ExtractionReport,
   type GapKind,
+  type Verification,
 } from '@/lib/documents/report'
 import { cn } from '@/lib/utils'
 
-type Filter = 'all' | 'review' | CheckStatus
+type Filter = 'all' | 'review' | Verification
 
-type CheckedBlock = ExtractedBlock & { check: CheckStatus }
-
-const CHECK_LABEL: Record<CheckStatus, string> = {
-  matched: "Matches the file's own text",
-  mismatched: "Didn't fully match",
-  not_compared: "Couldn't be compared",
+const VERIFICATION_LABEL: Record<Verification, string> = {
+  from_pdf_text: "Matches the file's own text",
+  mismatch: "Didn't match",
+  ai_read_unverified: 'Read by AI only',
+  image_described: 'Image or chart',
 }
 
 const KIND_LABEL: Record<ExtractedBlock['kind'], string> = {
@@ -45,15 +42,24 @@ const KIND_LABEL: Record<ExtractedBlock['kind'], string> = {
   other: 'Other',
 }
 
-export function ExtractionReportView({ report, copyText }: { report: ExtractionReport; copyText: string | null }) {
-  const { stats } = report
-  const band = confidenceBand(stats.overallConfidence)
-  const blocks = useMemo<CheckedBlock[]>(
-    () => report.blocks.map((b) => ({ ...b, check: checkStatus(b, report.pages) })),
-    [report],
-  )
-  const matched = blocks.filter((b) => b.check === 'matched').length
-  const nothingToCompare = blocks.every((b) => b.check === 'not_compared')
+function percentOfText(blocks: ExtractedBlock[]) {
+  let total = 0
+  let exact = 0
+  for (const b of blocks) {
+    total += b.markdown.length
+    if (b.source !== 'ai_vision') exact += b.markdown.length
+  }
+  if (!total) return 0
+  const share = exact / total
+  return Math.round(share * 100) >= 100 && share < 1 ? 99 : Math.round(share * 100)
+}
+
+export function ExtractionReportView({ report: stored, copyText }: { report: ExtractionReport; copyText: string | null }) {
+  const report = useMemo(() => normalizeReport(stored), [stored])
+  const { blocks } = report
+  const fromText = percentOfText(blocks)
+  const toCheck = blocks.filter(needsChecking).length
+  const older = isOlderPdfReading(stored)
   const [copied, setCopied] = useState(false)
 
   async function copy() {
@@ -69,56 +75,41 @@ export function ExtractionReportView({ report, copyText }: { report: ExtractionR
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-label="Extraction summary" className="grid gap-3 md:grid-cols-4">
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4 md:col-span-1">
-          <div className="flex items-center justify-between gap-2 text-muted-foreground">
-            <p className="text-xs font-medium uppercase tracking-wide">Reading accuracy (estimated)</p>
-            <InfoTip label="About reading accuracy">
-              <p>How likely it is that the text was read correctly. It is an estimate, not a guarantee.</p>
-              <p>The AI scores how sure it is of each section, and this is the average. Longer sections count for more.</p>
-              <p>Where the file has its own text, a match raises a section&apos;s score and a mismatch lowers it. Pages that could not be read also lower the overall figure.</p>
-            </InfoTip>
-          </div>
-          <p className="font-serif text-4xl font-semibold tabular-nums text-brand">{formatConfidence(stats.overallConfidence)}</p>
-          <div
-            role="meter"
-            aria-label="Reading accuracy (estimated)"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(stats.overallConfidence * 100)}
-            className="h-1.5 overflow-hidden rounded-full bg-muted"
-          >
-            <div
-              className={cn('h-full rounded-full', band === 'review' ? 'bg-warning' : 'bg-success')}
-              style={{ width: `${Math.round(stats.overallConfidence * 100)}%` }}
-            />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {band === 'high' ? 'Very reliable.' : band === 'good' ? 'Reliable. Check the flagged items.' : 'Check the flagged items before relying on this.'}
+      {older ? (
+        <div role="note" className="flex items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm">
+          <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <p className="text-pretty">
+            This PDF was read with an earlier method, so its sections show estimated reading scores. Use <strong>Read again</strong> to read it straight from the file&apos;s own text.
           </p>
         </div>
+      ) : null}
+
+      <section aria-label="Extraction summary" className="grid gap-3 md:grid-cols-3">
         <Stat
           icon={<ShieldCheck className="size-4" aria-hidden="true" />}
-          label="Matches the file's own text"
-          value={nothingToCompare ? 'N/A' : `${matched.toLocaleString('en-GB')} of ${blocks.length.toLocaleString('en-GB')}`}
+          label="Read from the file's text"
+          value={`${fromText}%`}
           hint={
-            nothingToCompare
-              ? 'Scan or image: the file has no text of its own to compare with'
-              : matched === blocks.length
-                ? 'Every section matched'
-                : "Sections that matched. The rest aren't necessarily wrong"
+            fromText === 0
+              ? 'Scan or image: the file has no text of its own, so everything was read by AI'
+              : fromText === 100
+                ? "All of it is copied exactly from the file's own text"
+                : "Copied exactly from the file's own text. The rest was read by AI"
           }
           info={
-            <InfoTip label="About sections that match the file's own text">
-              <p>Many files hold selectable text as well as what you see on the page. FileTrace compares each section it read with that text.</p>
+            <InfoTip label="About reading from the file's text">
+              <p>Many files hold selectable text as well as what you see on the page. For those pages FileTrace copies that text exactly. The AI only groups it into sections.</p>
               <p>
-                <strong>Matches the file&apos;s own text:</strong> the words and numbers matched.
+                <strong>Matches the file&apos;s own text:</strong> the section is the file&apos;s own text, or every table cell was found in it.
               </p>
               <p>
-                <strong>Didn&apos;t fully match:</strong> some words or numbers were different. Compare these with the original.
+                <strong>Didn&apos;t match:</strong> a table cell was not found in the page&apos;s text. Compare it with the original.
               </p>
               <p>
-                <strong>Couldn&apos;t be compared:</strong> logos, images, scanned pages and very short text. This doesn&apos;t mean they are wrong.
+                <strong>Read by AI only:</strong> scanned or image pages. The text was read by AI and there is nothing to check it against.
+              </p>
+              <p>
+                <strong>Image or chart:</strong> described by AI and not checked.
               </p>
             </InfoTip>
           }
@@ -126,16 +117,16 @@ export function ExtractionReportView({ report, copyText }: { report: ExtractionR
         <Stat
           icon={<ScanText className="size-4" aria-hidden="true" />}
           label="Sections to check"
-          value={String(stats.reviewBlocks)}
-          hint={`Below ${Math.round(REVIEW_THRESHOLD * 100)}% reading accuracy, out of ${stats.blocks.toLocaleString('en-GB')} sections`}
-          warn={stats.reviewBlocks > 0}
+          value={String(toCheck)}
+          hint={`Didn't match, or read by AI only, out of ${blocks.length.toLocaleString('en-GB')} sections`}
+          warn={toCheck > 0}
         />
         <Stat
           icon={<AlertTriangle className="size-4" aria-hidden="true" />}
           label="Could not be extracted"
-          value={String(stats.gaps)}
-          hint={stats.gaps === 0 ? 'No gaps were detected' : 'Listed in the Not extracted tab'}
-          warn={stats.gaps > 0}
+          value={String(report.stats.gaps)}
+          hint={report.stats.gaps === 0 ? 'No gaps were detected' : 'Listed in the Not extracted tab'}
+          warn={report.stats.gaps > 0}
         />
       </section>
 
@@ -210,53 +201,60 @@ function Stat({
   )
 }
 
-function ContentTab({ blocks }: { blocks: CheckedBlock[] }) {
+function ContentTab({ blocks }: { blocks: ExtractedBlock[] }) {
   const [filter, setFilter] = useState<Filter>('all')
-  const counts = useMemo(
+  const [leastSureFirst, setLeastSureFirst] = useState(false)
+  const counts = useMemo<Record<Filter, number>>(
     () => ({
       all: blocks.length,
-      review: blocks.filter((b) => b.confidence < REVIEW_THRESHOLD).length,
-      matched: blocks.filter((b) => b.check === 'matched').length,
-      mismatched: blocks.filter((b) => b.check === 'mismatched').length,
-      not_compared: blocks.filter((b) => b.check === 'not_compared').length,
+      review: blocks.filter(needsChecking).length,
+      from_pdf_text: blocks.filter((b) => b.verification === 'from_pdf_text').length,
+      mismatch: blocks.filter((b) => b.verification === 'mismatch').length,
+      ai_read_unverified: blocks.filter((b) => b.verification === 'ai_read_unverified').length,
+      image_described: blocks.filter((b) => b.verification === 'image_described').length,
     }),
     [blocks],
   )
-  const visible = useMemo(
-    () =>
-      blocks.filter((b) => {
-        if (filter === 'review') return b.confidence < REVIEW_THRESHOLD
-        return filter === 'all' || b.check === filter
-      }),
-    [blocks, filter],
-  )
+  const visible = useMemo(() => {
+    const list = blocks.filter((b) => (filter === 'all' ? true : filter === 'review' ? needsChecking(b) : b.verification === filter))
+    return leastSureFirst ? [...list].sort((a, b) => a.confidence - b.confidence) : list
+  }, [blocks, filter, leastSureFirst])
 
   const filters: { id: Filter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'review', label: 'Needs checking' },
-    { id: 'matched', label: CHECK_LABEL.matched },
-    { id: 'mismatched', label: CHECK_LABEL.mismatched },
-    { id: 'not_compared', label: CHECK_LABEL.not_compared },
+    { id: 'from_pdf_text', label: VERIFICATION_LABEL.from_pdf_text },
+    { id: 'mismatch', label: VERIFICATION_LABEL.mismatch },
+    { id: 'ai_read_unverified', label: VERIFICATION_LABEL.ai_read_unverified },
+    { id: 'image_described', label: VERIFICATION_LABEL.image_described },
   ]
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="group" aria-label="Filter sections" className="flex flex-wrap gap-2">
-        {filters.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            aria-pressed={filter === f.id}
-            onClick={() => setFilter(f.id)}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-              filter === f.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-accent',
-            )}
-          >
-            {f.label}
-            <span className="tabular-nums opacity-80">{counts[f.id]}</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div role="group" aria-label="Filter sections" className="flex flex-wrap gap-2">
+          {filters
+            .filter((f) => f.id === 'all' || f.id === 'review' || counts[f.id] > 0)
+            .map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={filter === f.id}
+                onClick={() => setFilter(f.id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                  filter === f.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-accent',
+                )}
+              >
+                {f.label}
+                <span className="tabular-nums opacity-80">{counts[f.id]}</span>
+              </button>
+            ))}
+        </div>
+        <Button variant="ghost" size="sm" aria-pressed={leastSureFirst} onClick={() => setLeastSureFirst((v) => !v)}>
+          <ArrowDownUp aria-hidden="true" />
+          {leastSureFirst ? "Sorted by the AI's least sure" : 'Document order'}
+        </Button>
       </div>
 
       {visible.length === 0 ? (
@@ -272,23 +270,44 @@ function ContentTab({ blocks }: { blocks: CheckedBlock[] }) {
   )
 }
 
-function BlockRow({ block }: { block: CheckedBlock }) {
-  const needsCheck = block.confidence < REVIEW_THRESHOLD
+function VerificationBadge({ verification }: { verification: Verification }) {
+  const warn = verification === 'mismatch' || verification === 'ai_read_unverified'
+  const Icon = verification === 'from_pdf_text' ? ShieldCheck : verification === 'image_described' ? ImageIcon : AlertTriangle
+  const label = verification === 'from_pdf_text' ? 'From file text' : verification === 'ai_read_unverified' ? 'AI read, unchecked' : VERIFICATION_LABEL[verification]
   return (
-    <li className={cn('flex flex-col gap-2 px-4 py-3 md:flex-row md:gap-4', needsCheck && 'bg-warning-muted/60')}>
-      <div className="flex shrink-0 flex-row flex-wrap items-center gap-2 md:w-40 md:flex-col md:items-start md:gap-1.5">
-        <ConfidenceBadge value={block.confidence} />
+    <span
+      className={cn(
+        'inline-flex w-fit items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium',
+        warn ? 'border-warning/40 bg-warning-muted text-warning-foreground' : 'border-border bg-card text-foreground',
+      )}
+    >
+      <Icon className={cn('size-3.5', verification === 'from_pdf_text' && 'text-success')} aria-hidden="true" />
+      {label}
+    </span>
+  )
+}
+
+function BlockRow({ block }: { block: ExtractedBlock }) {
+  const flagged = needsChecking(block)
+  const lines =
+    block.lineStart !== null && block.lineEnd !== null ? (block.lineStart === block.lineEnd ? `Line ${block.lineStart}` : `Lines ${block.lineStart} to ${block.lineEnd}`) : null
+  return (
+    <li className={cn('flex flex-col gap-2 px-4 py-3 md:flex-row md:gap-4', flagged && 'bg-warning-muted/60')}>
+      <div className="flex shrink-0 flex-row flex-wrap items-center gap-2 md:w-44 md:flex-col md:items-start md:gap-1.5">
+        <VerificationBadge verification={block.verification} />
         <span className="text-xs text-muted-foreground">
           {block.page !== null ? `Page ${block.page} · ` : ''}
           {KIND_LABEL[block.kind]}
+          {lines ? ` · ${lines}` : ''}
         </span>
         <span className="text-xs text-muted-foreground">
-          {block.origin === 'file_text' ? 'From file text' : `Read by AI. ${CHECK_LABEL[block.check]}`}
+          {block.source === 'ai_vision' ? 'Read by AI' : block.source === 'pdf_text' ? "The PDF's own text" : "The file's own text"}
         </span>
       </div>
       <div className="min-w-0 flex-1">
         <BlockMarkdown>{block.markdown}</BlockMarkdown>
-        {needsCheck && block.note ? <p className="mt-2 text-xs text-warning-foreground">{block.note}</p> : null}
+        {block.mismatchDetail ? <p className="mt-2 text-xs text-warning-foreground">{block.mismatchDetail}</p> : null}
+        {block.note ? <p className="mt-2 text-xs text-muted-foreground">{block.note}</p> : null}
       </div>
     </li>
   )
@@ -305,9 +324,7 @@ function GapsTab({ gaps }: { gaps: ExtractionGap[] }) {
     return (
       <div className="flex items-start gap-3 rounded-lg border border-border bg-card px-4 py-5 text-sm">
         <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-        <p className="text-pretty">
-          No gaps were detected. Every page and image was read, and nothing in the file&apos;s own text was missing from the extraction.
-        </p>
+        <p className="text-pretty">No gaps were detected. Every page and image was read.</p>
       </div>
     )
   }
@@ -345,32 +362,34 @@ function PagesTab({ report }: { report: ExtractionReport }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-card">
       <table className="w-full border-collapse text-left text-sm">
-        <caption className="sr-only">Reading accuracy and cross-check result for each page</caption>
+        <caption className="sr-only">How each page was read</caption>
         <thead>
           <tr className="border-b border-border bg-muted/60">
             <th scope="col" className="px-4 py-2 font-semibold">Page</th>
-            <th scope="col" className="px-4 py-2 font-semibold">Reading accuracy</th>
+            <th scope="col" className="px-4 py-2 font-semibold">How it was read</th>
             <th scope="col" className="px-4 py-2 font-semibold">Sections</th>
-            <th scope="col" className="px-4 py-2 font-semibold">Cross-check against file text</th>
+            <th scope="col" className="px-4 py-2 font-semibold">Need checking</th>
           </tr>
         </thead>
         <tbody>
-          {report.pages.map((p) => (
-            <tr key={p.page} className="border-b border-border/60 last:border-0">
-              <td className="px-4 py-2 tabular-nums">{p.page}</td>
-              <td className="px-4 py-2">
-                <ConfidenceBadge value={p.confidence} />
-              </td>
-              <td className="px-4 py-2 tabular-nums">{p.blocks}</td>
-              <td className="px-4 py-2 text-muted-foreground">
-                {p.checked
-                  ? p.coverage !== null
-                    ? `${Math.round(p.coverage * 100)}% of the file's text found`
-                    : 'Checked'
-                  : 'No text layer, so this page is a scan and was read by AI only'}
-              </td>
-            </tr>
-          ))}
+          {report.pages.map((p) => {
+            const onPage = report.blocks.filter((b) => b.page === p.page)
+            const flagged = onPage.filter(needsChecking).length
+            return (
+              <tr key={p.page} className="border-b border-border/60 last:border-0">
+                <td className="px-4 py-2 tabular-nums">{p.page}</td>
+                <td className="px-4 py-2 text-muted-foreground">
+                  {p.type === 'digital'
+                    ? "Digital page: text copied from the file's own text"
+                    : p.type === 'image_only'
+                      ? 'Scan or image page: read by AI, with nothing to check it against'
+                      : 'Read by AI'}
+                </td>
+                <td className="px-4 py-2 tabular-nums">{p.blocks}</td>
+                <td className={cn('px-4 py-2 tabular-nums', flagged > 0 && 'font-medium text-warning-foreground')}>{flagged}</td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>
