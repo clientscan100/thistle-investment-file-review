@@ -31,7 +31,7 @@ async function loadSource(documentId: string): Promise<LoadedSource> {
   return { kind: 'text', paragraphs: content.data!.text.split(/\n\s*\n/).filter((p) => p.trim()) }
 }
 
-export function SourcePanel({ evidence, caseHref }: { evidence: Evidence; caseHref: string }) {
+export function SourcePanel({ evidence, fileName, caseHref }: { evidence: Evidence; fileName?: string; caseHref: string }) {
   const { data, error, isLoading } = useSWR(['iaat-source', evidence.documentId], ([, id]) => loadSource(id), {
     revalidateOnFocus: false,
     revalidateIfStale: false,
@@ -44,6 +44,11 @@ export function SourcePanel({ evidence, caseHref }: { evidence: Evidence; caseHr
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
             <h2 className="font-serif text-base font-semibold text-brand">{formatSource(evidence)}</h2>
+            {fileName ? (
+              <p className="truncate text-xs text-muted-foreground" title={fileName}>
+                File: {fileName}
+              </p>
+            ) : null}
             {evidence.heading ? <p className="truncate text-xs text-muted-foreground">Under &ldquo;{evidence.heading}&rdquo;</p> : null}
           </div>
           <Link

@@ -57,6 +57,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
   const shows = (i: SheetItem) => (filter === 'decide' ? i.needsDecision : filter === 'unchecked' ? isUnchecked(i) : true)
   const visible = groups.map((g) => ({ ...g, items: g.items.filter(shows) }))
 
+  const fileNames = useMemo(() => new Map(result.documents.map((d) => [d.id, d.name])), [result.documents])
   const [selected, setSelected] = useState<Evidence | null>(() => firstEvidence(visible))
   const [dialogOpen, setDialogOpen] = useState(false)
   const list = useRef<HTMLDivElement>(null)
@@ -144,7 +145,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
         <aside aria-label="Source" className="hidden lg:block">
           <div className="sticky top-4 h-[calc(100dvh-2rem)] overflow-hidden rounded-lg border border-border bg-card">
             {selected ? (
-              <SourcePanel evidence={selected} caseHref={caseHref} />
+              <SourcePanel evidence={selected} fileName={fileNames.get(selected.documentId)} caseHref={caseHref} />
             ) : (
               <p className="p-5 text-sm text-muted-foreground">Choose a source next to an answer to see the page it came from.</p>
             )}
@@ -158,7 +159,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
             <DialogTitle>Source</DialogTitle>
             <DialogDescription>The page this answer came from.</DialogDescription>
           </DialogHeader>
-          {selected && dialogOpen ? <SourcePanel evidence={selected} caseHref={caseHref} /> : null}
+          {selected && dialogOpen ? <SourcePanel evidence={selected} fileName={fileNames.get(selected.documentId)} caseHref={caseHref} /> : null}
         </DialogContent>
       </Dialog>
     </div>
