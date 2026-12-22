@@ -6,13 +6,14 @@ import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
 import { DocumentActions } from '@/components/documents/document-actions'
 import { DocumentContent } from '@/components/documents/document-content'
+import { DocumentViewerProvider } from '@/components/documents/document-viewer'
 import { ExtractionReportView } from '@/components/documents/extraction-report-view'
 import { ExtractionStatusBadge, type ExtractionStatus } from '@/components/documents/extraction-status-badge'
 import { ResultsStepper } from '@/components/documents/results-stepper'
 import { Button } from '@/components/ui/button'
 import { parseUploadedIds } from '@/lib/documents/results-link'
 import type { ExtractionProgress } from '@/lib/documents/progress'
-import type { ExtractionReport } from '@/lib/documents/report'
+import { parseBlockChecks, type ExtractionReport } from '@/lib/documents/report'
 import { requireMember } from '@/lib/auth/session'
 import { fileKindLabel } from '@/lib/documents/constants'
 import { formatBytes, formatDateTime } from '@/lib/format'
@@ -35,7 +36,7 @@ export default async function DocumentPage({
     supabase
       .from('client_documents')
       .select(
-        'id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, content_markdown, content_truncated, extracted_at, extraction_report',
+        'id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, content_markdown, content_truncated, extracted_at, extraction_report, block_checks',
       )
       .eq('id', docId)
       .eq('case_id', caseId)
@@ -54,7 +55,7 @@ export default async function DocumentPage({
   const caseHref = `/dashboard/clients/${id}/cases/${caseId}`
 
   return (
-    <>
+    <DocumentViewerProvider documentId={doc.id}>
       <PageHeader
         eyebrow={
           <Breadcrumbs
@@ -94,7 +95,7 @@ export default async function DocumentPage({
           </p>
         ) : null}
         {status === 'done' && report ? (
-          <ExtractionReportView report={report} copyText={doc.content_markdown} />
+          <ExtractionReportView report={report} copyText={doc.content_markdown} documentId={doc.id} checks={parseBlockChecks(doc.block_checks)} />
         ) : (
           <DocumentContent
             status={status}
@@ -105,6 +106,6 @@ export default async function DocumentPage({
           />
         )}
       </div>
-    </>
+    </DocumentViewerProvider>
   )
 }

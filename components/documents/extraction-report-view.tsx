@@ -1,19 +1,24 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { AlertTriangle, Check, Copy, ImageIcon, Info, ScanText, ShieldCheck } from 'lucide-react'
+import { useMemo, useOptimistic, useState, useTransition } from 'react'
+import { AlertTriangle, Check, Copy, FileSearch, ImageIcon, Info, ScanText, ShieldCheck, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { setBlocksChecked } from '@/app/actions/documents'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { InfoTip } from '@/components/common/info-tip'
 import { BlockMarkdown } from '@/components/documents/block-markdown'
+import { useDocumentViewer } from '@/components/documents/document-viewer'
 import {
   GAP_ADVICE,
   GAP_LABEL,
   isOlderPdfReading,
+  isOpenToCheck,
   needsChecking,
   normalizeReport,
   verificationLabel,
+  type BlockCheck,
+  type BlockChecks,
   type ExtractedBlock,
   type ExtractionGap,
   type ExtractionMethod,
@@ -21,10 +26,13 @@ import {
   type GapKind,
   type Verification,
 } from '@/lib/documents/report'
+import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-type Filter = 'all' | 'review' | Verification
+type Filter = 'all' | 'review' | 'checked' | Verification
 type Tab = 'content' | 'gaps' | 'pages'
+type SetChecked = (ids: number[], checked: boolean) => void
+type ViewPage = ((page: number) => void) | null
 
 const KIND_LABEL: Record<ExtractedBlock['kind'], string> = {
   heading: 'Heading',
@@ -42,15 +50,51 @@ function pageList(pages: number[]) {
   return `${pages.length === 1 ? 'Page' : 'Pages'} ${pages.join(', ')}`
 }
 
-export function ExtractionReportView({ report: stored, copyText }: { report: ExtractionReport; copyText: string | null }) {
+export function ExtractionReportView({
+  report: stored,
+  copyText,
+  documentId,
+  checks: storedChecks,
+}: {
+  report: ExtractionReport
+  copyText: string | null
+  documentId: string
+  checks: BlockChecks
+}) {
   const report = useMemo(() => normalizeReport(stored), [stored])
   const { blocks, method } = report
   const older = isOlderPdfReading(stored)
   const [copied, setCopied] = useState(false)
   const [tab, setTab] = useState<Tab>('content')
   const [filter, setFilter] = useState<Filter>('all')
+  const viewer = useDocumentViewer()
+  const [, startTransition] = useTransition()
 
-  const toCheck = blocks.filter(needsChecking).length
+  // Shows a tick straight away. It is replaced by the saved record once the server answers, or dropped if saving fails.
+  const [checks, applyChange] = useOptimistic(storedChecks, (current: BlockChecks, change: { ids: number[]; checked: boolean }) => {
+    const next = { ...current }
+    const entry: BlockCheck = { by: '', name: 'you', at: new Date().toISOString() }
+    for (const id of change.ids) {
+      if (change.checked) next[String(id)] = entry
+      else delete next[String(id)]
+    }
+    return next
+  })
+
+  const setChecked: SetChecked = (ids, checked) => {
+    if (ids.length === 0) return
+    startTransition(async () => {
+      applyChange({ ids, checked })
+      const result = await setBlocksChecked({ documentId, blockIds: ids, checked })
+      if (!result.ok) toast.error(result.error)
+    })
+  }
+  // Only a PDF has pages the viewer can jump to.
+  const viewPage: ViewPage = viewer && method === 'pdf' ? (page) => viewer.open(page) : null
+
+  const flagged = blocks.filter(needsChecking)
+  const checkedCount = flagged.filter((b) => checks[String(b.id)]).length
+  const remaining = flagged.length - checkedCount
   const fromText = blocks.filter((b) => b.verification === 'from_pdf_text').length
   const imageOnlyPages = report.pages.filter((p) => p.type === 'image_only').map((p) => p.page)
   const showPageCard = report.pages.length > 0
@@ -68,9 +112,18 @@ export function ExtractionReportView({ report: stored, copyText }: { report: Ext
   }
 
   function showFlagged() {
-    setFilter('review')
+    setFilter(remaining > 0 ? 'review' : 'checked')
     setTab('content')
   }
+
+  const needsHint =
+    flagged.length === 0
+      ? 'Nothing needs checking'
+      : remaining === 0
+        ? `All ${flagged.length.toLocaleString('en-GB')} checked. Show them`
+        : checkedCount === 0
+          ? `Mismatch, or read by AI only, out of ${blocks.length.toLocaleString('en-GB')} sections. Show them`
+          : `${checkedCount.toLocaleString('en-GB')} of ${flagged.length.toLocaleString('en-GB')} checked. Show the ${remaining.toLocaleString('en-GB')} left`
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,14 +140,10 @@ export function ExtractionReportView({ report: stored, copyText }: { report: Ext
         <Stat
           icon={<ScanText className="size-4" aria-hidden="true" />}
           label="Needs checking"
-          value={String(toCheck)}
-          hint={
-            toCheck === 0
-              ? 'Nothing needs checking'
-              : `Mismatch, or read by AI only, out of ${blocks.length.toLocaleString('en-GB')} sections. Show them`
-          }
-          warn={toCheck > 0}
-          onClick={toCheck > 0 ? showFlagged : undefined}
+          value={String(remaining)}
+          hint={needsHint}
+          warn={remaining > 0}
+          onClick={flagged.length > 0 ? showFlagged : undefined}
         />
         <Stat
           icon={<ShieldCheck className="size-4" aria-hidden="true" />}
@@ -171,14 +220,22 @@ export function ExtractionReportView({ report: stored, copyText }: { report: Ext
         </div>
 
         <TabsContent value="content" className="pt-4">
-          <ContentTab blocks={blocks} method={method} filter={filter} onFilter={setFilter} />
+          <ContentTab
+            blocks={blocks}
+            method={method}
+            checks={checks}
+            filter={filter}
+            onFilter={setFilter}
+            onSetChecked={setChecked}
+            onViewPage={viewPage}
+          />
         </TabsContent>
         <TabsContent value="gaps" className="pt-4">
           <GapsTab gaps={report.gaps} />
         </TabsContent>
         {report.pages.length > 0 ? (
           <TabsContent value="pages" className="pt-4">
-            <PagesTab report={report} />
+            <PagesTab report={report} checks={checks} onSetChecked={setChecked} onViewPage={viewPage} />
           </TabsContent>
         ) : null}
       </Tabs>
@@ -233,34 +290,47 @@ function Stat({
 function ContentTab({
   blocks,
   method,
+  checks,
   filter,
   onFilter,
+  onSetChecked,
+  onViewPage,
 }: {
   blocks: ExtractedBlock[]
   method: ExtractionMethod
+  checks: BlockChecks
   filter: Filter
   onFilter: (filter: Filter) => void
+  onSetChecked: SetChecked
+  onViewPage: ViewPage
 }) {
   const counts = useMemo<Record<Filter, number>>(
     () => ({
       all: blocks.length,
-      review: blocks.filter(needsChecking).length,
+      review: blocks.filter((b) => isOpenToCheck(b, checks)).length,
+      checked: blocks.filter((b) => needsChecking(b) && checks[String(b.id)]).length,
       from_pdf_text: blocks.filter((b) => b.verification === 'from_pdf_text').length,
       mismatch: blocks.filter((b) => b.verification === 'mismatch').length,
       ai_read_unverified: blocks.filter((b) => b.verification === 'ai_read_unverified').length,
       image_described: blocks.filter((b) => b.verification === 'image_described').length,
     }),
-    [blocks],
+    [blocks, checks],
   )
   const visible = useMemo(() => {
-    const list = blocks.filter((b) => (filter === 'all' ? true : filter === 'review' ? needsChecking(b) : b.verification === filter))
+    const list = blocks.filter((b) => {
+      if (filter === 'all') return true
+      if (filter === 'review') return isOpenToCheck(b, checks)
+      if (filter === 'checked') return needsChecking(b) && Boolean(checks[String(b.id)])
+      return b.verification === filter
+    })
     // The AI's own score is only used to put the shakiest sections first when checking.
     return filter === 'review' ? [...list].sort((a, b) => a.confidence - b.confidence) : list
-  }, [blocks, filter])
+  }, [blocks, checks, filter])
 
   const filters: { id: Filter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'review', label: 'Needs checking' },
+    { id: 'checked', label: 'Checked' },
     { id: 'from_pdf_text', label: verificationLabel('from_pdf_text', method) },
     { id: 'mismatch', label: verificationLabel('mismatch', method) },
     { id: 'ai_read_unverified', label: verificationLabel('ai_read_unverified', method) },
@@ -290,11 +360,13 @@ function ContentTab({
       </div>
 
       {visible.length === 0 ? (
-        <p className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">Nothing matches this filter.</p>
+        <p className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+          {filter === 'review' && counts.checked > 0 ? 'Everything that needed checking has been checked.' : 'Nothing matches this filter.'}
+        </p>
       ) : (
         <ol className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           {visible.map((b) => (
-            <BlockRow key={b.id} block={b} method={method} />
+            <BlockRow key={b.id} block={b} method={method} check={checks[String(b.id)]} onSetChecked={onSetChecked} onViewPage={onViewPage} />
           ))}
         </ol>
       )}
@@ -322,15 +394,32 @@ function VerificationBadge({ verification, method }: { verification: Verificatio
   )
 }
 
-function BlockRow({ block, method }: { block: ExtractedBlock; method: ExtractionMethod }) {
+function BlockRow({
+  block,
+  method,
+  check,
+  onSetChecked,
+  onViewPage,
+}: {
+  block: ExtractedBlock
+  method: ExtractionMethod
+  check: BlockCheck | undefined
+  onSetChecked: SetChecked
+  onViewPage: ViewPage
+}) {
   const lines =
     block.lineStart !== null && block.lineEnd !== null ? (block.lineStart === block.lineEnd ? `Line ${block.lineStart}` : `Lines ${block.lineStart} to ${block.lineEnd}`) : null
+  const flagged = needsChecking(block)
+  const checked = flagged && Boolean(check)
+  const what = `${KIND_LABEL[block.kind].toLowerCase()}${block.page !== null ? ` on page ${block.page}` : ''}`
+  const showView = onViewPage !== null && block.page !== null
+
   return (
     <li
       className={cn(
         'flex flex-col gap-2 px-4 py-3 md:flex-row md:gap-4',
-        block.verification === 'mismatch' && 'bg-destructive/5',
-        block.verification === 'ai_read_unverified' && 'bg-warning-muted/60',
+        !checked && block.verification === 'mismatch' && 'bg-destructive/5',
+        !checked && block.verification === 'ai_read_unverified' && 'bg-warning-muted/60',
       )}
     >
       <div className="flex shrink-0 flex-row flex-wrap items-center gap-2 md:w-44 md:flex-col md:items-start md:gap-1.5">
@@ -349,6 +438,36 @@ function BlockRow({ block, method }: { block: ExtractedBlock; method: Extraction
         {block.mismatchDetail ? <p className="mt-2 text-xs font-medium text-foreground">{block.mismatchDetail}</p> : null}
         {block.note ? <p className="mt-2 text-xs text-muted-foreground">{block.note}</p> : null}
       </div>
+      {flagged || showView ? (
+        <div className="flex shrink-0 flex-row flex-wrap items-start gap-2 md:w-40 md:flex-col">
+          {showView ? (
+            <Button variant="outline" size="sm" onClick={() => onViewPage(block.page!)} aria-label={`View page ${block.page} of the original file`}>
+              <FileSearch aria-hidden="true" />
+              View page {block.page}
+            </Button>
+          ) : null}
+          {flagged && !checked ? (
+            <Button variant="outline" size="sm" onClick={() => onSetChecked([block.id], true)} aria-label={`Mark ${what} as checked`}>
+              <Check aria-hidden="true" />
+              Mark as checked
+            </Button>
+          ) : null}
+          {checked && check ? (
+            <div className="flex flex-col items-start gap-1 text-xs text-muted-foreground">
+              <p className="flex items-start gap-1.5 text-pretty">
+                <Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
+                <span>
+                  Checked by {check.name}, {formatDateTime(check.at)}
+                </span>
+              </p>
+              <Button variant="ghost" size="xs" onClick={() => onSetChecked([block.id], false)} aria-label={`Undo check on ${what}`}>
+                <Undo2 aria-hidden="true" />
+                Undo
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   )
 }
@@ -398,7 +517,17 @@ function GapsTab({ gaps }: { gaps: ExtractionGap[] }) {
   )
 }
 
-function PagesTab({ report }: { report: ExtractionReport }) {
+function PagesTab({
+  report,
+  checks,
+  onSetChecked,
+  onViewPage,
+}: {
+  report: ExtractionReport
+  checks: BlockChecks
+  onSetChecked: SetChecked
+  onViewPage: ViewPage
+}) {
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-card">
       <table className="w-full border-collapse text-left text-sm">
@@ -409,12 +538,14 @@ function PagesTab({ report }: { report: ExtractionReport }) {
             <th scope="col" className="px-4 py-2 font-semibold">How it was read</th>
             <th scope="col" className="px-4 py-2 font-semibold">Sections</th>
             <th scope="col" className="px-4 py-2 font-semibold">Need checking</th>
+            <th scope="col" className="px-4 py-2 font-semibold">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {report.pages.map((p) => {
-            const onPage = report.blocks.filter((b) => b.page === p.page)
-            const flagged = onPage.filter(needsChecking).length
+            const open = report.blocks.filter((b) => b.page === p.page && isOpenToCheck(b, checks))
             return (
               <tr key={p.page} className="border-b border-border/60 last:border-0">
                 <td className="px-4 py-2 tabular-nums">{p.page}</td>
@@ -426,7 +557,28 @@ function PagesTab({ report }: { report: ExtractionReport }) {
                       : 'Read by AI'}
                 </td>
                 <td className="px-4 py-2 tabular-nums">{p.blocks}</td>
-                <td className={cn('px-4 py-2 tabular-nums', flagged > 0 && 'font-medium text-warning-foreground')}>{flagged}</td>
+                <td className={cn('px-4 py-2 tabular-nums', open.length > 0 && 'font-medium text-warning-foreground')}>{open.length}</td>
+                <td className="px-4 py-2">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {onViewPage ? (
+                      <Button variant="outline" size="sm" onClick={() => onViewPage(p.page)} aria-label={`View page ${p.page} of the original file`}>
+                        <FileSearch aria-hidden="true" />
+                        View page
+                      </Button>
+                    ) : null}
+                    {open.length > 0 ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onSetChecked(open.map((b) => b.id), true)}
+                        aria-label={`Mark all ${open.length} sections on page ${p.page} as checked`}
+                      >
+                        <Check aria-hidden="true" />
+                        Mark page checked
+                      </Button>
+                    ) : null}
+                  </div>
+                </td>
               </tr>
             )
           })}
