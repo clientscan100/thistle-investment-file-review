@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { getDocumentProxy, getResolvedPDFJS } from 'unpdf'
+import { getDocumentProxy, getResolvedPDFJS, renderPageAsImage } from 'unpdf'
 import type { PageType } from '@/lib/documents/report'
 
 /** A digital page needs at least this many characters of its own text. */
@@ -140,8 +140,11 @@ export function classifyPage(lines: TextLine[], imageShare: number): PageType {
 }
 
 /** Reads every page's own text with its position and decides whether the page is digital or image-only. */
-export async function analysePdf(bytes: Uint8Array): Promise<PageAnalysis[]> {
-  const pdf = await getDocumentProxy(new Uint8Array(bytes))
+export async function analysePdf(
+  bytes: Uint8Array,
+  document?: Awaited<ReturnType<typeof getDocumentProxy>>,
+): Promise<PageAnalysis[]> {
+  const pdf = document ?? (await getDocumentProxy(new Uint8Array(bytes)))
   const results: PageAnalysis[] = []
   for (let number = 1; number <= pdf.numPages; number += 1) {
     const page = await pdf.getPage(number)
@@ -162,6 +165,27 @@ export async function analysePdf(bytes: Uint8Array): Promise<PageAnalysis[]> {
     page.cleanup()
   }
   return results
+}
+
+/** Renders one page for vision models when the PDF cannot be split safely. */
+const MAX_RENDER_PIXELS = 8_388_608
+
+export async function renderPdfPageAsImage(
+  pdf: Awaited<ReturnType<typeof getDocumentProxy>>,
+  pageNumber: number,
+): Promise<Uint8Array> {
+  const page = await pdf.getPage(pageNumber)
+  const viewport = page.getViewport({ scale: 1 })
+  page.cleanup()
+  const pageArea = Math.max(1, viewport.width * viewport.height)
+  const scale = Math.min(1, Math.sqrt(MAX_RENDER_PIXELS / pageArea))
+
+  return renderPageAsImage(pdf, pageNumber, {
+    canvasImport: () => import('@napi-rs/canvas'),
+    format: 'png',
+    scale,
+    maxCanvasPixels: MAX_RENDER_PIXELS,
+  })
 }
 
 /** Page text with one line per row, for checking table cells against. */

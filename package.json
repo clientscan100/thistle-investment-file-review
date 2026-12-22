@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@ai-sdk/gateway": "^4.0.103",
+    "@napi-rs/canvas": "1.2.1",
     "@radix-ui/react-alert-dialog": "^1.1.21",
     "@radix-ui/react-dialog": "^1.1.21",
     "@radix-ui/react-dropdown-menu": "^2.3.1",

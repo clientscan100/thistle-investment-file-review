@@ -19,6 +19,8 @@ export type DocumentRow = {
   error: string | null
   characterCount: number
   truncated: boolean
+  /** Number of extracted content sections. Null when no extraction report is available. */
+  extractedCount: number | null
   /** Sections that did not match the file's text or were read by AI only. Null until the file is read. */
   toCheck: number | null
   gapCount: number
@@ -55,7 +57,12 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
             <span className="flex shrink-0 flex-col items-end gap-1">
               <ExtractionStatusBadge status={d.status} />
               {d.status === 'done' ? (
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
+                  {d.extractedCount !== null ? (
+                    <span className="rounded-md border border-border bg-card px-2 py-0.5 font-medium text-foreground">
+                      {d.extractedCount} sections extracted
+                    </span>
+                  ) : null}
                   {d.toCheck !== null ? (
                     d.toCheck > 0 ? (
                       <span className="rounded-md border border-warning/40 bg-warning-muted px-2 py-0.5 font-medium text-warning-foreground">
