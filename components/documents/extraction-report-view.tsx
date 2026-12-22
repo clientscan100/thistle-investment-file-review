@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { AlertTriangle, ArrowDownUp, Check, Copy, ImageIcon, Info, ScanText, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, Check, Copy, ImageIcon, Info, ScanText, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -13,8 +13,10 @@ import {
   isOlderPdfReading,
   needsChecking,
   normalizeReport,
+  verificationLabel,
   type ExtractedBlock,
   type ExtractionGap,
+  type ExtractionMethod,
   type ExtractionReport,
   type GapKind,
   type Verification,
@@ -22,13 +24,7 @@ import {
 import { cn } from '@/lib/utils'
 
 type Filter = 'all' | 'review' | Verification
-
-const VERIFICATION_LABEL: Record<Verification, string> = {
-  from_pdf_text: "Matches the file's own text",
-  mismatch: "Didn't match",
-  ai_read_unverified: 'Read by AI only',
-  image_described: 'Image or chart',
-}
+type Tab = 'content' | 'gaps' | 'pages'
 
 const KIND_LABEL: Record<ExtractedBlock['kind'], string> = {
   heading: 'Heading',
@@ -42,25 +38,23 @@ const KIND_LABEL: Record<ExtractedBlock['kind'], string> = {
   other: 'Other',
 }
 
-function percentOfText(blocks: ExtractedBlock[]) {
-  let total = 0
-  let exact = 0
-  for (const b of blocks) {
-    total += b.markdown.length
-    if (b.source !== 'ai_vision') exact += b.markdown.length
-  }
-  if (!total) return 0
-  const share = exact / total
-  return Math.round(share * 100) >= 100 && share < 1 ? 99 : Math.round(share * 100)
+function pageList(pages: number[]) {
+  return `${pages.length === 1 ? 'Page' : 'Pages'} ${pages.join(', ')}`
 }
 
 export function ExtractionReportView({ report: stored, copyText }: { report: ExtractionReport; copyText: string | null }) {
   const report = useMemo(() => normalizeReport(stored), [stored])
-  const { blocks } = report
-  const fromText = percentOfText(blocks)
-  const toCheck = blocks.filter(needsChecking).length
+  const { blocks, method } = report
   const older = isOlderPdfReading(stored)
   const [copied, setCopied] = useState(false)
+  const [tab, setTab] = useState<Tab>('content')
+  const [filter, setFilter] = useState<Filter>('all')
+
+  const toCheck = blocks.filter(needsChecking).length
+  const fromText = blocks.filter((b) => b.verification === 'from_pdf_text').length
+  const imageOnlyPages = report.pages.filter((p) => p.type === 'image_only').map((p) => p.page)
+  const showPageCard = report.pages.length > 0
+  const textLabel = verificationLabel('from_pdf_text', method)
 
   async function copy() {
     if (!copyText) return
@@ -73,54 +67,75 @@ export function ExtractionReportView({ report: stored, copyText }: { report: Ext
     }
   }
 
+  function showFlagged() {
+    setFilter('review')
+    setTab('content')
+  }
+
   return (
     <div className="flex flex-col gap-6">
       {older ? (
         <div role="note" className="flex items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm">
           <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <p className="text-pretty">
-            This PDF was read with an earlier method, so its sections show estimated reading scores. Use <strong>Read again</strong> to read it straight from the file&apos;s own text.
+            This PDF was read with an earlier method, so its sections can&apos;t be matched against the file&apos;s own text. Use <strong>Read again</strong> to read it straight from that text.
           </p>
         </div>
       ) : null}
 
-      <section aria-label="Extraction summary" className="grid gap-3 md:grid-cols-3">
+      <section aria-label="Extraction summary" className={cn('grid gap-3 md:grid-cols-2', showPageCard ? 'xl:grid-cols-4' : 'xl:grid-cols-3')}>
+        <Stat
+          icon={<ScanText className="size-4" aria-hidden="true" />}
+          label="Needs checking"
+          value={String(toCheck)}
+          hint={
+            toCheck === 0
+              ? 'Nothing needs checking'
+              : `Mismatch, or read by AI only, out of ${blocks.length.toLocaleString('en-GB')} sections. Show them`
+          }
+          warn={toCheck > 0}
+          onClick={toCheck > 0 ? showFlagged : undefined}
+        />
         <Stat
           icon={<ShieldCheck className="size-4" aria-hidden="true" />}
-          label="Read from the file's text"
-          value={`${fromText}%`}
+          label={method === 'pdf' || method === 'image' ? 'Read from PDF text' : 'Read from file text'}
+          value={String(fromText)}
           hint={
             fromText === 0
-              ? 'Scan or image: the file has no text of its own, so everything was read by AI'
-              : fromText === 100
-                ? "All of it is copied exactly from the file's own text"
-                : "Copied exactly from the file's own text. The rest was read by AI"
+              ? 'None. There was no text in the file to copy, so everything was read by AI'
+              : `of ${blocks.length.toLocaleString('en-GB')} sections, copied exactly from the file's own text`
           }
           info={
             <InfoTip label="About reading from the file's text">
               <p>Many files hold selectable text as well as what you see on the page. For those pages FileTrace copies that text exactly. The AI only groups it into sections.</p>
               <p>
-                <strong>Matches the file&apos;s own text:</strong> the section is the file&apos;s own text, or every table cell was found in it.
+                <strong>{textLabel}:</strong> the section is the file&apos;s own text, or every table cell was found in it.
               </p>
               <p>
-                <strong>Didn&apos;t match:</strong> a table cell was not found in the page&apos;s text. Compare it with the original.
+                <strong>Mismatch:</strong> a table cell was not found in the page&apos;s text. Compare it with the original.
               </p>
               <p>
-                <strong>Read by AI only:</strong> scanned or image pages. The text was read by AI and there is nothing to check it against.
+                <strong>AI read - not verified:</strong> scanned or image pages. The text was read by AI and there is nothing to check it against.
               </p>
               <p>
-                <strong>Image or chart:</strong> described by AI and not checked.
+                <strong>Image - described by AI:</strong> a picture or chart described by AI and not checked.
               </p>
             </InfoTip>
           }
         />
-        <Stat
-          icon={<ScanText className="size-4" aria-hidden="true" />}
-          label="Sections to check"
-          value={String(toCheck)}
-          hint={`Didn't match, or read by AI only, out of ${blocks.length.toLocaleString('en-GB')} sections`}
-          warn={toCheck > 0}
-        />
+        {showPageCard ? (
+          <Stat
+            icon={<ImageIcon className="size-4" aria-hidden="true" />}
+            label="Image-only pages"
+            value={String(imageOnlyPages.length)}
+            hint={
+              imageOnlyPages.length === 0
+                ? 'None. Every page had its own text'
+                : `${pageList(imageOnlyPages)}: scans or images, read by AI with nothing to check against`
+            }
+            warn={imageOnlyPages.length > 0}
+          />
+        ) : null}
         <Stat
           icon={<AlertTriangle className="size-4" aria-hidden="true" />}
           label="Could not be extracted"
@@ -130,7 +145,7 @@ export function ExtractionReportView({ report: stored, copyText }: { report: Ext
         />
       </section>
 
-      <Tabs defaultValue="content">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList variant="line" aria-label="Extraction results">
             <TabsTrigger value="content">Extracted content</TabsTrigger>
@@ -156,7 +171,7 @@ export function ExtractionReportView({ report: stored, copyText }: { report: Ext
         </div>
 
         <TabsContent value="content" className="pt-4">
-          <ContentTab blocks={blocks} />
+          <ContentTab blocks={blocks} method={method} filter={filter} onFilter={setFilter} />
         </TabsContent>
         <TabsContent value="gaps" className="pt-4">
           <GapsTab gaps={report.gaps} />
@@ -178,6 +193,7 @@ function Stat({
   hint,
   info,
   warn,
+  onClick,
 }: {
   icon: React.ReactNode
   label: string
@@ -185,9 +201,10 @@ function Stat({
   hint: string
   info?: React.ReactNode
   warn?: boolean
+  onClick?: () => void
 }) {
-  return (
-    <div className={cn('flex flex-col gap-2 rounded-lg border p-4', warn ? 'border-warning/40 bg-warning-muted' : 'border-border bg-card')}>
+  const body = (
+    <>
       <div className={cn('flex items-center justify-between gap-2', warn ? 'text-warning-foreground' : 'text-muted-foreground')}>
         <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide">
           {icon}
@@ -197,13 +214,33 @@ function Stat({
       </div>
       <p className={cn('font-serif text-4xl font-semibold tabular-nums', warn ? 'text-warning-foreground' : 'text-brand')}>{value}</p>
       <p className={cn('text-xs text-pretty', warn ? 'text-warning-foreground' : 'text-muted-foreground')}>{hint}</p>
-    </div>
+    </>
+  )
+  const frame = cn('flex flex-col gap-2 rounded-lg border p-4', warn ? 'border-warning/40 bg-warning-muted' : 'border-border bg-card')
+
+  if (!onClick) return <div className={frame}>{body}</div>
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(frame, 'text-left transition-colors hover:border-warning focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring')}
+    >
+      {body}
+    </button>
   )
 }
 
-function ContentTab({ blocks }: { blocks: ExtractedBlock[] }) {
-  const [filter, setFilter] = useState<Filter>('all')
-  const [leastSureFirst, setLeastSureFirst] = useState(false)
+function ContentTab({
+  blocks,
+  method,
+  filter,
+  onFilter,
+}: {
+  blocks: ExtractedBlock[]
+  method: ExtractionMethod
+  filter: Filter
+  onFilter: (filter: Filter) => void
+}) {
   const counts = useMemo<Record<Filter, number>>(
     () => ({
       all: blocks.length,
@@ -217,44 +254,39 @@ function ContentTab({ blocks }: { blocks: ExtractedBlock[] }) {
   )
   const visible = useMemo(() => {
     const list = blocks.filter((b) => (filter === 'all' ? true : filter === 'review' ? needsChecking(b) : b.verification === filter))
-    return leastSureFirst ? [...list].sort((a, b) => a.confidence - b.confidence) : list
-  }, [blocks, filter, leastSureFirst])
+    // The AI's own score is only used to put the shakiest sections first when checking.
+    return filter === 'review' ? [...list].sort((a, b) => a.confidence - b.confidence) : list
+  }, [blocks, filter])
 
   const filters: { id: Filter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'review', label: 'Needs checking' },
-    { id: 'from_pdf_text', label: VERIFICATION_LABEL.from_pdf_text },
-    { id: 'mismatch', label: VERIFICATION_LABEL.mismatch },
-    { id: 'ai_read_unverified', label: VERIFICATION_LABEL.ai_read_unverified },
-    { id: 'image_described', label: VERIFICATION_LABEL.image_described },
+    { id: 'from_pdf_text', label: verificationLabel('from_pdf_text', method) },
+    { id: 'mismatch', label: verificationLabel('mismatch', method) },
+    { id: 'ai_read_unverified', label: verificationLabel('ai_read_unverified', method) },
+    { id: 'image_described', label: verificationLabel('image_described', method) },
   ]
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div role="group" aria-label="Filter sections" className="flex flex-wrap gap-2">
-          {filters
-            .filter((f) => f.id === 'all' || f.id === 'review' || counts[f.id] > 0)
-            .map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={filter === f.id}
-                onClick={() => setFilter(f.id)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                  filter === f.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-accent',
-                )}
-              >
-                {f.label}
-                <span className="tabular-nums opacity-80">{counts[f.id]}</span>
-              </button>
-            ))}
-        </div>
-        <Button variant="ghost" size="sm" aria-pressed={leastSureFirst} onClick={() => setLeastSureFirst((v) => !v)}>
-          <ArrowDownUp aria-hidden="true" />
-          {leastSureFirst ? "Sorted by the AI's least sure" : 'Document order'}
-        </Button>
+      <div role="group" aria-label="Filter sections" className="flex flex-wrap gap-2">
+        {filters
+          .filter((f) => f.id === 'all' || f.id === 'review' || counts[f.id] > 0)
+          .map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={filter === f.id}
+              onClick={() => onFilter(f.id)}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                filter === f.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-accent',
+              )}
+            >
+              {f.label}
+              <span className="tabular-nums opacity-80">{counts[f.id]}</span>
+            </button>
+          ))}
       </div>
 
       {visible.length === 0 ? (
@@ -262,7 +294,7 @@ function ContentTab({ blocks }: { blocks: ExtractedBlock[] }) {
       ) : (
         <ol className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           {visible.map((b) => (
-            <BlockRow key={b.id} block={b} />
+            <BlockRow key={b.id} block={b} method={method} />
           ))}
         </ol>
       )}
@@ -270,31 +302,39 @@ function ContentTab({ blocks }: { blocks: ExtractedBlock[] }) {
   )
 }
 
-function VerificationBadge({ verification }: { verification: Verification }) {
-  const warn = verification === 'mismatch' || verification === 'ai_read_unverified'
+function VerificationBadge({ verification, method }: { verification: Verification; method: ExtractionMethod }) {
   const Icon = verification === 'from_pdf_text' ? ShieldCheck : verification === 'image_described' ? ImageIcon : AlertTriangle
-  const label = verification === 'from_pdf_text' ? 'From file text' : verification === 'ai_read_unverified' ? 'AI read, unchecked' : VERIFICATION_LABEL[verification]
   return (
     <span
       className={cn(
         'inline-flex w-fit items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium',
-        warn ? 'border-warning/40 bg-warning-muted text-warning-foreground' : 'border-border bg-card text-foreground',
+        verification === 'mismatch' && 'border-destructive/50 bg-destructive/10 text-foreground',
+        verification === 'ai_read_unverified' && 'border-warning/40 bg-warning-muted text-warning-foreground',
+        (verification === 'from_pdf_text' || verification === 'image_described') && 'border-border bg-card text-foreground',
       )}
     >
-      <Icon className={cn('size-3.5', verification === 'from_pdf_text' && 'text-success')} aria-hidden="true" />
-      {label}
+      <Icon
+        className={cn('size-3.5', verification === 'from_pdf_text' && 'text-success', verification === 'mismatch' && 'text-destructive')}
+        aria-hidden="true"
+      />
+      {verificationLabel(verification, method)}
     </span>
   )
 }
 
-function BlockRow({ block }: { block: ExtractedBlock }) {
-  const flagged = needsChecking(block)
+function BlockRow({ block, method }: { block: ExtractedBlock; method: ExtractionMethod }) {
   const lines =
     block.lineStart !== null && block.lineEnd !== null ? (block.lineStart === block.lineEnd ? `Line ${block.lineStart}` : `Lines ${block.lineStart} to ${block.lineEnd}`) : null
   return (
-    <li className={cn('flex flex-col gap-2 px-4 py-3 md:flex-row md:gap-4', flagged && 'bg-warning-muted/60')}>
+    <li
+      className={cn(
+        'flex flex-col gap-2 px-4 py-3 md:flex-row md:gap-4',
+        block.verification === 'mismatch' && 'bg-destructive/5',
+        block.verification === 'ai_read_unverified' && 'bg-warning-muted/60',
+      )}
+    >
       <div className="flex shrink-0 flex-row flex-wrap items-center gap-2 md:w-44 md:flex-col md:items-start md:gap-1.5">
-        <VerificationBadge verification={block.verification} />
+        <VerificationBadge verification={block.verification} method={method} />
         <span className="text-xs text-muted-foreground">
           {block.page !== null ? `Page ${block.page} · ` : ''}
           {KIND_LABEL[block.kind]}
@@ -306,7 +346,7 @@ function BlockRow({ block }: { block: ExtractedBlock }) {
       </div>
       <div className="min-w-0 flex-1">
         <BlockMarkdown>{block.markdown}</BlockMarkdown>
-        {block.mismatchDetail ? <p className="mt-2 text-xs text-warning-foreground">{block.mismatchDetail}</p> : null}
+        {block.mismatchDetail ? <p className="mt-2 text-xs font-medium text-foreground">{block.mismatchDetail}</p> : null}
         {block.note ? <p className="mt-2 text-xs text-muted-foreground">{block.note}</p> : null}
       </div>
     </li>

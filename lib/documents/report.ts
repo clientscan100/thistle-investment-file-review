@@ -127,27 +127,18 @@ export type ExtractionDraft = {
   pagesTotal: number | null
 }
 
-/** Blocks below this are flagged for a human to check. */
-export const REVIEW_THRESHOLD = 0.8
-
-export type ConfidenceBand = 'high' | 'good' | 'review'
-
-export function confidenceBand(value: number): ConfidenceBand {
-  if (value >= 0.95) return 'high'
-  if (value >= REVIEW_THRESHOLD) return 'good'
-  return 'review'
-}
-
-export const BAND_LABEL: Record<ConfidenceBand, string> = {
-  high: 'High',
-  good: 'Good',
-  review: 'Check',
-}
-
-export function formatConfidence(value: number) {
-  const pct = Math.round(value * 100)
-  // Never round a figure that is not perfect up to 100.
-  return `${value < 1 && pct >= 100 ? 99 : pct}%`
+/** What a section's verification is called on screen. Word and text files have no PDF, so they say "file". */
+export function verificationLabel(verification: Verification, method: ExtractionMethod): string {
+  switch (verification) {
+    case 'from_pdf_text':
+      return method === 'pdf' || method === 'image' ? 'From PDF text' : 'From file text'
+    case 'mismatch':
+      return 'Mismatch'
+    case 'ai_read_unverified':
+      return 'AI read - not verified'
+    case 'image_described':
+      return 'Image - described by AI'
+  }
 }
 
 export const GAP_LABEL: Record<GapKind, string> = {
