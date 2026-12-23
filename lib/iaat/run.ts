@@ -8,7 +8,7 @@ import { CASE_FIELDS, MAX_PRODUCTS, PRODUCT_FIELDS, productKey, type FieldDef } 
 import { askExisting, resolveExisting, type RawExisting } from '@/lib/iaat/existing'
 import { askExpenditure, resolveExpenditure, type RawExpenditure } from '@/lib/iaat/expenditure'
 import { askObjectives, resolveObjectives, type RawObjectives } from '@/lib/iaat/objectives'
-import { applyInsistentRule, applyKycRule, applyRiskToolRule, crossCheck, markNotNeeded, partnerNotNeeded, resolveAnswer } from '@/lib/iaat/resolve'
+import { applyInsistentRule, applyKycRule, applyMeetingNoteRule, applyRiskToolRule, crossCheck, markNotNeeded, partnerNotNeeded, resolveAnswer } from '@/lib/iaat/resolve'
 import { documentsForPrompt, locateQuote, prepareDocuments, type StoredDocument } from '@/lib/iaat/sources'
 import type { Answer, IaatResult, Product, SheetProgress } from '@/lib/iaat/types'
 
@@ -141,6 +141,7 @@ export async function fillSheet(
   resolveExisting(existing[0], existing[1], documents, answers)
   applyRiskToolRule(answers, documents)
   answers.kyc_date = applyKycRule(answers.kyc_date, answers.advice_date.value, documents)
+  answers.meeting_note_date = applyMeetingNoteRule(answers.meeting_note_date, answers.advice_date.value, documents)
   answers.insistent = applyInsistentRule(answers.insistent, documents)
   const productIds = shown.map((p) => p.id)
   markNotNeeded(answers, productIds)

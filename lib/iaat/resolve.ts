@@ -121,23 +121,51 @@ export function resolveAnswer(
 
 /* ---------- Rules agreed on 22 December 2026 ---------- */
 
-/** Date of last KYC = the last Fact Find update on or before the advice. */
-export function applyKycRule(kyc: Answer, adviceDate: string | null, documents: SourceDocument[]): Answer {
-  const factFinds = new Set(documents.filter((d) => d.type === 'fact_find').map((d) => d.id))
-  if (!factFinds.size) return blankAnswer('not_found', 'There is no Fact Find in this case.')
-  const dated = kyc.candidates.filter((c) => c.evidence.some((e) => factFinds.has(e.documentId)))
+/**
+ * The latest dated entry in documents of one type, on or before the advice. With more than one Fact Find or set of
+ * meeting notes, the latest date across all of them is used.
+ */
+function latestDateRule(
+  answer: Answer,
+  adviceDate: string | null,
+  documents: SourceDocument[],
+  rule: { type: 'fact_find' | 'meeting_notes'; name: string; noDocuments: Answer; whenDated: string },
+): Answer {
+  const ids = new Set(documents.filter((d) => d.type === rule.type).map((d) => d.id))
+  if (!ids.size) return rule.noDocuments
+  const dated = answer.candidates.filter((c) => c.evidence.some((e) => ids.has(e.documentId)))
   const usable = dated.filter((c) => !adviceDate || c.value <= adviceDate).sort((a, b) => b.value.localeCompare(a.value))
   if (!usable.length) {
-    return blankAnswer('not_found', dated.length ? 'Every date in the Fact Find is after the date of advice.' : 'The Fact Find does not show when it was completed or updated.')
+    return blankAnswer('not_found', dated.length ? `Every date in the ${rule.name} is after the date of advice.` : `The ${rule.name} does not show ${rule.whenDated}.`)
   }
   const later = dated.length - usable.length
   return {
     status: 'worked_out',
     value: usable[0].value,
-    reason: `The latest date the Fact Find was completed or updated${adviceDate ? ', on or before the date of advice' : ''}.${later ? ' Later dates were ignored.' : ''}`,
+    reason: `The latest date ${rule.whenDated}${adviceDate ? ', on or before the date of advice' : ''}.${later ? ' Later dates were ignored.' : ''}`,
     candidates: usable,
     warnings: adviceDate ? [] : ['The date of advice is not known, so this has not been checked against it.'],
   }
+}
+
+/** Date of last fact find = the last Fact Find update on or before the advice. */
+export function applyKycRule(kyc: Answer, adviceDate: string | null, documents: SourceDocument[]): Answer {
+  return latestDateRule(kyc, adviceDate, documents, {
+    type: 'fact_find',
+    name: 'Fact Find',
+    noDocuments: blankAnswer('not_found', 'There is no Fact Find in this case.'),
+    whenDated: 'the Fact Find was completed or updated',
+  })
+}
+
+/** Agreed with Thistle on 23 December 2026: filled in only when meeting notes exist, otherwise left blank. */
+export function applyMeetingNoteRule(answer: Answer, adviceDate: string | null, documents: SourceDocument[]): Answer {
+  return latestDateRule(answer, adviceDate, documents, {
+    type: 'meeting_notes',
+    name: 'Meeting Notes',
+    noDocuments: blankAnswer('not_needed', 'There are no Meeting Notes in this case.'),
+    whenDated: 'a meeting or call was recorded in the Meeting Notes',
+  })
 }
 
 /** Never mentioned = "No", but only when every document could be read in full. */
