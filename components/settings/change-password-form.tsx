@@ -8,9 +8,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { SettingsCard } from '@/components/settings/settings-card'
+import { PasswordRules } from '@/components/auth/password-rules'
 import { changePassword } from '@/app/actions/firm'
+import { PASSWORD_MAX_BYTES, passwordProblem } from '@/lib/auth/password-policy'
 
-export function ChangePasswordForm({ hasPassword }: { hasPassword: boolean }) {
+export function ChangePasswordForm({ hasPassword, email, name }: { hasPassword: boolean; email?: string | null; name?: string | null }) {
   const newId = useId()
   const confirmId = useId()
   const [password, setPassword] = useState('')
@@ -23,7 +25,8 @@ export function ChangePasswordForm({ hasPassword }: { hasPassword: boolean }) {
       onSubmit={(e) => {
         e.preventDefault()
         setError(null)
-        if (password.length < 8) return setError('Use at least 8 characters.')
+        const problem = passwordProblem(password, { email, name })
+        if (problem) return setError(problem)
         if (password !== confirm) return setError('The two passwords do not match.')
         startTransition(async () => {
           const result = await changePassword({ password })
@@ -38,7 +41,7 @@ export function ChangePasswordForm({ hasPassword }: { hasPassword: boolean }) {
         title={hasPassword ? 'Change password' : 'Set a password'}
         description={
           hasPassword
-            ? 'Pick a strong password with at least 8 characters. Changing it signs out your other devices; you stay signed in here.'
+            ? 'Pick a strong password that meets the requirements below. Changing it signs out your other devices; you stay signed in here.'
             : 'You currently sign in with Microsoft. You can also set a password to sign in with your email.'
         }
         footer={
@@ -50,11 +53,14 @@ export function ChangePasswordForm({ hasPassword }: { hasPassword: boolean }) {
       >
         <div className="flex flex-col gap-2">
           <Label htmlFor={newId}>New password</Label>
-          <Input id={newId} type="password" value={password} minLength={8} maxLength={72} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
+          <Input id={newId} type="password" value={password} maxLength={PASSWORD_MAX_BYTES} autoComplete="new-password" aria-describedby={`${newId}-rules`} onChange={(e) => setPassword(e.target.value)} />
+          <div id={`${newId}-rules`}>
+            <PasswordRules password={password} context={{ email, name }} />
+          </div>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={confirmId}>Confirm new password</Label>
-          <Input id={confirmId} type="password" value={confirm} minLength={8} maxLength={72} autoComplete="new-password" onChange={(e) => setConfirm(e.target.value)} />
+          <Input id={confirmId} type="password" value={confirm} maxLength={PASSWORD_MAX_BYTES} autoComplete="new-password" onChange={(e) => setConfirm(e.target.value)} />
         </div>
         {error ? (
           <p role="alert" className="text-sm text-destructive">
