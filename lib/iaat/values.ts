@@ -55,6 +55,10 @@ export function normaliseValue(field: FieldDef, raw: string): string | null {
       const n = parseNumber(text)
       return n !== null && Number(n) <= 100 ? n : null
     }
+    case 'count': {
+      const n = Number(text)
+      return Number.isInteger(n) && n >= 0 && n <= 20 ? String(n) : null
+    }
     case 'list': {
       const wanted = LIST_ALIASES[text.toLowerCase()] ?? text
       const match = field.options?.find((o) => o.toLowerCase() === wanted.toLowerCase())
@@ -85,6 +89,7 @@ export function sameValue(field: FieldDef, a: string, b: string): boolean {
 
 const DATE_IN_TEXT = /\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,9}\.?,?\s+\d{4}/gi
 const NUMBER_IN_TEXT = /\d[\d,]*(?:\.\d+)?/g
+const NOTHING_IN_TEXT = /\b(?:none|nil|no|not applicable|n\/a|zero|not receiving|doesn't receive|does not receive|no longer)\b/i
 
 /** True when the quoted words themselves contain the answer, rather than only supporting it. */
 export function quoteStates(field: FieldDef, value: string, quote: string): boolean {
@@ -93,11 +98,14 @@ export function quoteStates(field: FieldDef, value: string, quote: string): bool
       return (quote.match(DATE_IN_TEXT) ?? []).some((d) => parseDate(d) === value)
     case 'money':
     case 'percent':
+      // "None", "Nil" or "no regular contributions" state an amount of nothing.
+      if (Number(value) === 0 && NOTHING_IN_TEXT.test(quote)) return true
       return (quote.match(NUMBER_IN_TEXT) ?? []).some((n) => Number(n.replace(/,/g, '')) === Number(value))
     case 'name':
       return squash(quote).includes(squash(value))
     case 'list':
-      return new RegExp(`\\b${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(quote)
+      // The options are the sheet's own wording ("Yes", "Client"), so the quote states the answer in other words, such as "UK resident".
+      return true
     default:
       return true
   }

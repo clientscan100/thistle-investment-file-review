@@ -1,5 +1,5 @@
 import type { DocumentType } from '@/lib/iaat/document-types'
-import { CASE_FIELDS, PRODUCT_FIELDS, productKey, type FieldDef, type Period, type SectionId } from '@/lib/iaat/fields'
+import { CASE_FIELDS, EXISTING_COUNT_ID, existingSlotOf, PRODUCT_FIELDS, productKey, type FieldDef, type Period, type SectionId } from '@/lib/iaat/fields'
 
 export type AnswerStatus = 'found' | 'worked_out' | 'conflict' | 'not_found' | 'unreadable' | 'not_needed'
 
@@ -23,7 +23,13 @@ export type Evidence = {
   quote: string
 }
 
-export type Candidate = { value: string; evidence: Evidence[]; note: string | null }
+export type Candidate = {
+  value: string
+  evidence: Evidence[]
+  note: string | null
+  /** The date this value applies to (YYYY-MM-DD), when the document gives one. */
+  asAt?: string | null
+}
 
 export type Answer = {
   status: AnswerStatus
@@ -32,6 +38,8 @@ export type Answer = {
   /** Preferred value first, then every other value found. */
   candidates: Candidate[]
   warnings: string[]
+  /** Other values the documents give for other dates. Not a conflict, so they go in the comments instead. */
+  otherDates?: string[]
 }
 
 export type UsedDocument = { id: string; name: string; type: DocumentType; label: string; readAt: string | null }
@@ -75,6 +83,14 @@ export type SheetProduct = Product & { items: SheetItem[] }
 
 const PRODUCT_REVIEW_PREFIX = 'product@'
 export const productReviewKey = (id: string) => `${PRODUCT_REVIEW_PREFIX}${id}`
+
+const EXISTING_REVIEW_PREFIX = 'existing@'
+export const existingReviewKey = (slot: number) => `${EXISTING_REVIEW_PREFIX}${slot}`
+
+/** Existing products the auditor took out, by slot number. */
+export function removedExistingSlots(reviewList: Review[]): number[] {
+  return reviewList.filter((r) => r.decision === 'removed' && r.key.startsWith(EXISTING_REVIEW_PREFIX)).map((r) => Number(r.key.slice(EXISTING_REVIEW_PREFIX.length)))
+}
 
 export function needsDecision(field: FieldDef, answer: Answer | null): boolean {
   if (!answer) return field.importance === 'essential'
@@ -125,8 +141,20 @@ export function buildSheet(result: IaatResult, reviewList: Review[]): { caseItem
     .map((r) => ({ id: r.key.slice(PRODUCT_REVIEW_PREFIX.length), name: r.value ?? 'Added product' }))
   const sections = filledSections(result)
   const kept = result.products.filter((p) => reviews.get(productReviewKey(p.id))?.decision !== 'removed')
+  const removed = new Set(removedExistingSlots(reviewList))
+  const items = CASE_FIELDS.filter((f) => sections.includes(f.section)).map((f) => {
+    const item = toItem(f.id, f, result.answers, reviews)
+    const slot = existingSlotOf(f.id)
+    return slot && removed.has(slot) ? { ...item, value: null, needsDecision: false } : item
+  })
+  const filledSlots = new Set(items.filter((i) => i.value !== null).map((i) => existingSlotOf(i.key)).filter(Boolean))
+  const caseItems = items.map((item) => {
+    if (item.key !== EXISTING_COUNT_ID || item.review) return item
+    // Taking a product out changes the count, which is then the auditor's own doing.
+    return { ...item, value: filledSlots.size ? String(filledSlots.size) : null, needsDecision: removed.size ? false : item.needsDecision }
+  })
   return {
-    caseItems: CASE_FIELDS.filter((f) => sections.includes(f.section)).map((f) => toItem(f.id, f, result.answers, reviews)),
+    caseItems,
     products: [...kept, ...added].map((p) => ({
       ...p,
       items: PRODUCT_FIELDS.map((f) => toItem(productKey(f.id, p.id), f, result.answers, reviews)),

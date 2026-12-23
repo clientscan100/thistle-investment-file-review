@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import JSZip from 'jszip'
 import type { FieldDef } from '@/lib/iaat/fields'
-import { EXISTING_COUNT_CELL, existingId, MAX_EXISTING, SECTION_TITLE } from '@/lib/iaat/fields'
+import { SECTION_TITLE } from '@/lib/iaat/fields'
 import {
   basisOf,
   buildSheet,
@@ -133,7 +133,7 @@ function writeValue(sheet: SheetEditor, ref: string, item: SheetItem) {
   const { field, value } = item
   if (value === null) return
   if (field.kind === 'date') sheet.number(ref, excelDate(value))
-  else if (field.kind === 'money') sheet.number(ref, Number(value))
+  else if (field.kind === 'money' || field.kind === 'count') sheet.number(ref, Number(value))
   else if (field.kind === 'percent') sheet.number(ref, Number((Number(value) / 100).toFixed(6)), percentStyle(sheet, ref))
   else sheet.text(ref, value)
 }
@@ -156,7 +156,7 @@ function shortSource(item: SheetItem): string {
 
 /** Null when the amounts for this period have nowhere to go, because it is not known if they are monthly or annual. */
 function cellFor(field: FieldDef, basis: Basis | null): { value: string; source: string | null } | null {
-  if (field.commentLabel) return { value: EXPENDITURE_COMMENTS.cell, source: null }
+  if (field.commentLabel) return { value: field.commentCell ?? EXPENDITURE_COMMENTS.cell, source: null }
   if (field.column) return { value: `${field.column.value}${field.row}`, source: field.column.source && `${field.column.source}${field.row}` }
   const right = field.section === 'firm' || field.section === 'partner' || field.section === 'retirement' || field.section === 'partner_finances'
   if (field.annualRow) {
@@ -169,7 +169,15 @@ function cellFor(field: FieldDef, basis: Basis | null): { value: string; source:
 
 /* ---------- Cell notes ---------- */
 
+/** Values the documents give for other dates are not conflicts, so they are noted whether or not the answer needs a decision. */
 function noteFor(item: SheetItem): string | null {
+  const decision = decisionNote(item)
+  const dates = item.answer?.otherDates ?? []
+  if (!dates.length) return decision
+  return [...(decision ? [decision] : ['FileTrace: Fact Find value used']), ...dates.map((d) => `Also recorded: ${d}`)].join('\n')
+}
+
+function decisionNote(item: SheetItem): string | null {
   const { answer, review, field } = item
   if (review && !item.needsDecision) return null
   if (!item.needsDecision) return null
@@ -303,7 +311,7 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
   if (reviewer) sheet.text(REVIEWER_CELL, reviewer)
   sheet.text(REVIEW_DATE_CELL, reviewedOn)
 
-  const comments: string[] = []
+  const comments = new Map<string, string[]>()
   // An objective shares its page reference with its amount and date.
   const caseSources = new Map<string, Set<string>>()
   for (const item of caseItems) {
@@ -320,7 +328,10 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
     }
     const source = shortSource(item)
     if (field.commentLabel) {
-      if (item.value !== null) comments.push(`${field.commentLabel}: ${displayValue(field, item.value)}${field.period ? perText(basis) : ''}${source ? ` (${source})` : ''}`)
+      if (item.value !== null) {
+        const line = `${field.commentLabel}: ${displayValue(field, item.value)}${field.period ? perText(basis) : ''}${source ? ` (${source})` : ''}`
+        comments.set(cell.value, [...(comments.get(cell.value) ?? []), line])
+      }
     } else {
       writeValue(sheet, cell.value, item)
       if (item.value !== null && LONG_TEXT_ROWS[field.row] && field.kind === 'text') sheet.fitRow(field.row, item.value, LONG_TEXT_ROWS[field.row])
@@ -330,14 +341,10 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
     if (note) notes.push({ ref: cell.value, text: field.commentLabel ? `${field.commentLabel}\n${note}` : note })
   }
   for (const [ref, sources] of caseSources) sheet.text(ref, [...sources].join('; '))
-  const existingFound = Array.from({ length: MAX_EXISTING }, (_, i) => i + 1).filter((slot) =>
-    caseItems.some((i) => (i.field.id === existingId(slot, 'provider') || i.field.id === existingId(slot, 'type')) && i.value !== null),
-  ).length
-  if (existingFound) sheet.number(EXISTING_COUNT_CELL, existingFound)
-  if (comments.length) {
-    const text = comments.join('\n')
-    sheet.text(EXPENDITURE_COMMENTS.cell, text)
-    sheet.fitRow(EXPENDITURE_COMMENTS.row, text, EXPENDITURE_COMMENTS.charactersPerLine)
+  for (const [cell, lines] of comments) {
+    const text = lines.join('\n')
+    sheet.text(cell, text)
+    sheet.fitRow(Number(cell.replace(/\D/g, '')), text, EXPENDITURE_COMMENTS.charactersPerLine)
   }
 
   const inSheet = products.slice(0, PRODUCT_COLUMNS.length)

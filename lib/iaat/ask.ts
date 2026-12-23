@@ -24,6 +24,7 @@ const StrictAnswersSchema = z.object({
           value: z.string(),
           quotes: z.array(QuoteSchema),
           note: z.string().nullable(),
+          as_at: z.string().nullable().optional(),
         }),
       ),
       reason: z.string().nullable(),
@@ -53,7 +54,7 @@ function fillOmittedNulls(value: unknown): unknown {
       if (record.values === undefined) record.values = []
       if (Array.isArray(record.values)) {
         record.values = record.values.map((v) => {
-          const filled = withNull(v, ['note'])
+          const filled = withNull(v, ['note', 'as_at'])
           if (!filled || typeof filled !== 'object' || Array.isArray(filled)) return filled
           const item = filled as Record<string, unknown>
           if (item.quotes === undefined) item.quotes = []
@@ -86,9 +87,9 @@ const RULES = `You extract facts from a UK financial adviser's client file for a
 
 Rules:
 1. Every value needs at least one quote, copied character for character from one place in one document. Include the label with the value (for example "Date of Birth: 01/02/1960"). Quotes are checked by a computer against the page, and any answer whose quote is not found is thrown away. Do not join text from different places into one quote; give separate quotes instead. For a figure in a table, copy the column heading and the row it sits in, in the order they appear, with a | between cells.
-2. outcome "stated": a document says it directly. "inferred": you worked it out from what documents say; explain how in reason. "not_found": no document answers it. "unreadable": the document has the answer but it is redacted, masked or illegible.
+2. outcome "stated": the quoted words themselves give the answer, even when the document words it differently from the answer you return. Examples: "UK resident" states a residence of UK, "Not vulnerable" states No, "None" or "no regular contributions" states an amount of 0. "inferred": ONLY when you had to combine several places, calculate, or draw a conclusion the quote does not make itself; give the specific reason in reason (what you combined or calculated), never a general one. When in doubt between the two, choose "stated" if the quote contains the answer. "not_found": no document answers it. "unreadable": the document has the answer but it is redacted, masked or illegible.
 3. Never guess, never use general knowledge about a provider or product, and never fill a gap with a typical value.
-4. When documents give DIFFERENT answers, return every different value as its own entry, with its quotes. Do not choose between them and do not leave any out. Do not repeat a value that is the same. Two people having different values is NOT a disagreement: when advice is for two people, a question about "the client" is answered for the first-named person only, and a question about "the partner" for the second-named person only. Never return one person's value as an extra value for the other.
+4. When documents give DIFFERENT answers, return every different value as its own entry, with its quotes. Do not choose between them and do not leave any out. Do not repeat a value that is the same. Two people having different values is NOT a disagreement: when advice is for two people, a question about "the client" is answered for the first-named person only, and a question about "the partner" for the second-named person only. Never return one person's value as an extra value for the other. When different values are each recorded as at a different date (for example a balance in the Fact Find and a newer balance in the Suitability Report), give each value its own as_at date (YYYY-MM-DD, the date the value applies to or the document's date). Use null for as_at when a value has no date.
 5. Do not treat a blank field, a template default of zero or an unticked box as an answer.
 6. Formats: dates as YYYY-MM-DD, and only when day, month and year are all known. Money as plain pounds, such as 9541.71. Percentages as the number before the % sign, such as 1.74. For a list question, use one of the allowed options word for word.
 7. Keep reason and note short and in plain English. Refer to documents by their type, never by their ref. Use null when there is nothing to add.

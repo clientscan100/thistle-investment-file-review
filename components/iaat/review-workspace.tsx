@@ -2,11 +2,12 @@
 
 import { useMemo, useRef, useState } from 'react'
 import { AnswerRow } from '@/components/iaat/answer-row'
-import { AddProductButton, RemovedProducts, RemoveProductButton } from '@/components/iaat/product-controls'
+import { AddProductButton, ExistingProductControls, RemovedProducts, RemoveProductButton } from '@/components/iaat/product-controls'
 import { SourcePanel } from '@/components/iaat/source-panel'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { MAX_PRODUCTS, SECTION_TITLE, type SectionId } from '@/lib/iaat/fields'
-import { basisOf, buildSheet, productReviewKey, type Evidence, type IaatResult, type Review, type SheetItem } from '@/lib/iaat/types'
+import { existingId, existingSlotOf, MAX_PRODUCTS, SECTION_TITLE, type SectionId } from '@/lib/iaat/fields'
+import { basisOf, buildSheet, productReviewKey, removedExistingSlots, type Evidence, type IaatResult, type Review, type SheetItem } from '@/lib/iaat/types'
+import { displayValue } from '@/lib/iaat/values'
 import { cn } from '@/lib/utils'
 
 type Filter = 'decide' | 'unchecked' | 'all'
@@ -70,6 +71,16 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
   const adviceDate = items.find((i) => i.key === 'advice_date')?.value ?? null
   const removed = result.products.filter((p) => reviews.some((r) => r.key === productReviewKey(p.id) && r.decision === 'removed'))
   const hasRows = visible.some((g) => g.items.length)
+  const removedSlots = removedExistingSlots(reviews)
+  const existingSlots = useMemo(() => {
+    const names = new Map<number, string>()
+    for (const i of groups.flatMap((g) => g.items)) {
+      const slot = existingSlotOf(i.field.id)
+      if (slot && i.value !== null && !names.has(slot)) names.set(slot, '')
+      if (slot && i.value !== null && i.field.id === existingId(slot, 'provider')) names.set(slot, displayValue(i.field, i.value))
+    }
+    return Array.from(names, ([slot, name]) => ({ slot, name: name || 'product' })).sort((a, b) => a.slot - b.slot)
+  }, [groups])
 
   const filters: { id: Filter; label: string }[] = [
     { id: 'decide', label: 'Needs your decision' },
@@ -128,6 +139,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
                     />
                   ))}
                 </ul>
+                {g.id === 'existing' ? <ExistingProductControls caseId={caseId} slots={existingSlots} removedSlots={removedSlots} /> : null}
               </section>
             ) : null,
           )}

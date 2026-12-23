@@ -1,6 +1,6 @@
 import type { DocumentType } from '@/lib/iaat/document-types'
 
-export type FieldKind = 'text' | 'name' | 'date' | 'money' | 'percent' | 'list'
+export type FieldKind = 'text' | 'name' | 'date' | 'money' | 'percent' | 'list' | 'count'
 /** Red, green and blue text in the template. */
 export type Importance = 'essential' | 'supporting' | 'minor'
 export type SectionId =
@@ -42,6 +42,10 @@ export type FieldDef = {
   column?: { value: string; source: string | null }
   /** The sheet has no cell for this, so it is written into the section's comments after these words. */
   commentLabel?: string
+  /** The comments cell that commentLabel answers are written into. Expenditure comments when not set. */
+  commentCell?: string
+  /** Answers about the partner, asked only when the advice is for two people. */
+  about?: 'partner'
   /** An amount that is monthly or annual, depending on the answer for this period. */
   period?: Period
   /** Answered together by a reader of its own rather than one question at a time. */
@@ -237,10 +241,13 @@ const RISK = section('risk', ['risk_questionnaire', 'suitability_report'], 'supp
   { id: 'capacity', row: 85, label: 'Firm\'s description of client\'s ability to take investment risk (capacity)', kind: 'text', importance: 'essential', sources: ['suitability_report'], guidance: 'What the Suitability Report says about the client\'s capacity for loss or ability to take investment risk, in one or two sentences using the report\'s own words. Return not_found if it does not assess capacity.' },
   { id: 'capacity_tool', row: 86, label: 'Did the firm use a tool to help assess capacity for risk?', kind: 'list', options: YES_NO, judgement: true, guidance: 'Yes if the documents say a tool was used to assess capacity for loss. No only if they say none was.' },
   { id: 'capacity_tool_name', row: 87, label: 'Name of tool (capacity for risk)', kind: 'name', guidance: 'The tool\'s name, with the name of its capacity module if the document gives one, such as "RiskMap Profiler Capacity for Loss module". Return not_found if none is named.' },
+  { id: 'partner_risk_attitude', row: 83, label: 'Partner: attitude to investment risk', kind: 'name', about: 'partner', commentLabel: 'Partner: attitude to risk', commentCell: 'G83', importance: 'minor', guidance: 'The risk level the firm gives the client\'s PARTNER (the second-named person), in the firm\'s own words, such as "Balanced" or "3 - Moderate". The Risk Profile Questionnaire comes first and the Suitability Report second. Answer for the partner only, never for the first-named person.' },
+  { id: 'partner_capacity', row: 89, label: 'Partner: capacity for loss', kind: 'text', about: 'partner', commentLabel: 'Partner: capacity for loss', commentCell: 'G89', importance: 'minor', sources: ['suitability_report'], guidance: 'What the Suitability Report says about the client\'s PARTNER\'s capacity for loss or ability to take investment risk, in one or two sentences using the report\'s own words. Answer for the partner only. Return not_found if it does not assess the partner\'s capacity.' },
 ])
 
 const KNOWLEDGE = section('knowledge', ['suitability_report', 'fact_find'], 'supporting', [
   { id: 'knowledge', row: 95, label: 'Firm\'s assessment of the client\'s knowledge and experience', kind: 'text', importance: 'essential', column: { value: 'G', source: 'AG' }, guidance: 'What the firm records about the client\'s investment knowledge and experience, in one or two sentences using the documents\' own words. Do not add your own assessment. Return not_found if nothing is recorded.' },
+  { id: 'partner_knowledge', row: 96, label: 'Partner: knowledge and experience', kind: 'text', about: 'partner', commentLabel: 'Partner: knowledge and experience', commentCell: 'G96', importance: 'minor', guidance: 'What the firm records about the client\'s PARTNER\'s (the second-named person\'s) investment knowledge and experience, in one or two sentences using the documents\' own words. Answer for the partner only. Do not add your own assessment. Return not_found if nothing is recorded.' },
 ])
 
 const ANNUAL = 'Per year. If a document gives monthly figures, multiply by 12, mark the answer inferred and say so in reason. Use 0 only when a document says there is none.'
@@ -324,6 +331,22 @@ const EXISTING_SPECS: { name: string; row: number; label: string; kind: FieldKin
   { name: 'into_provider', row: 171, label: 'Provider name switched to', kind: 'name', guidance: 'The provider of the new product this money is moved into.' },
 ]
 
+export const EXISTING_COUNT_ID = 'existing_count'
+export const existingSlotOf = (id: string) => Number(id.match(/^ex(\d)_/)?.[1]) || null
+
+const EXISTING_COUNT: FieldDef = {
+  id: EXISTING_COUNT_ID,
+  section: 'existing',
+  sources: EXISTING_SOURCES,
+  importance: 'supporting',
+  row: 157,
+  label: 'Number of products switched out of',
+  kind: 'count',
+  guidance: 'Counted from the existing products listed below.',
+  reader: 'existing',
+  column: { value: 'G', source: null },
+}
+
 const EXISTING: FieldDef[] = Array.from({ length: MAX_EXISTING }, (_, i) =>
   EXISTING_SPECS.map(
     (s): FieldDef => ({
@@ -356,6 +379,7 @@ export const CASE_FIELDS: FieldDef[] = [
   ...RETIREMENT,
   ...FINANCES,
   ...PARTNER_FINANCES,
+  EXISTING_COUNT,
   ...EXISTING,
 ]
 export const PRODUCT_FIELDS: FieldDef[] = PRODUCTS
