@@ -4,6 +4,7 @@ import { getMembership, getRequestUser } from '@/lib/auth/session'
 import { extractDocument, UserFacingError } from '@/lib/documents/extract'
 import { createProgressRecorder } from '@/lib/documents/progress-recorder'
 import { reportToMarkdown } from '@/lib/documents/report'
+import { storableValue } from '@/lib/documents/storable-text'
 import { createServiceClient } from '@/lib/supabase/server'
 
 import { STALE_READ_MS } from '@/lib/documents/running'
@@ -53,7 +54,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const { data: file, error: downloadError } = await service.storage.from('client-documents').download(doc.storage_path)
     if (downloadError || !file) throw new UserFacingError('The uploaded file could not be found. Please upload it again.')
 
-    const report = await extractDocument(new Uint8Array(await file.arrayBuffer()), doc.mime_type, startedAt + TIME_BUDGET_MS, progress.record)
+    const report = storableValue(
+      await extractDocument(new Uint8Array(await file.arrayBuffer()), doc.mime_type, startedAt + TIME_BUDGET_MS, progress.record),
+    )
     await progress.stop()
 
     const { error: saveError } = await service
