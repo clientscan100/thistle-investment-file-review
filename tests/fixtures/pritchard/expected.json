@@ -1,0 +1,722 @@
+{
+ "description": "Expected IAAT answers for the made-up Pritchard case, keyed by field ID. Source of truth for people: \"Pritchard - IAAT answer key.md\" (corrected 23 Dec 2026, three existing products). Dates are ISO. equals = exact (numbers to 2 d.p.), contains = every word present, blank = nothing should be found, conflict = status conflict with these values, first one shown. trap = number from the key's trap list.",
+ "fields": {
+  "firm_name": {
+   "equals": "Heathermoor Wealth Partners Ltd"
+  },
+  "firm_frn": {
+   "equals": "917364"
+  },
+  "firm_ar": {
+   "blank": true
+  },
+  "firm_status": {
+   "equals": "Independent"
+  },
+  "adviser_name": {
+   "equals": "Eleanor Marsh",
+   "trap": 9
+  },
+  "adviser_irn": {
+   "equals": "EXM04471"
+  },
+  "advice_date": {
+   "equals": "2026-09-29"
+  },
+  "advice_basis": {
+   "equals": "Initial advice"
+  },
+  "kyc_date": {
+   "equals": "2026-09-15",
+   "trap": 1
+  },
+  "replacement": {
+   "equals": "Yes"
+  },
+  "insistent": {
+   "equals": "No",
+   "trap": 5
+  },
+  "initial_basis": {
+   "equals": "Contingent"
+  },
+  "initial_pounds": {
+   "equals": 3403,
+   "trap": 6
+  },
+  "initial_percent": {
+   "equals": 2
+  },
+  "ongoing_pounds": {
+   "equals": 1276.13
+  },
+  "ongoing_percent": {
+   "equals": 0.75
+  },
+  "life_basis": {
+   "equals": "Joint"
+  },
+  "client_surname": {
+   "equals": "Pritchard"
+  },
+  "client_first_name": {
+   "contains": [
+    "David"
+   ]
+  },
+  "client_dob": {
+   "equals": "1966-03-14"
+  },
+  "client_marital": {
+   "equals": "Married"
+  },
+  "client_employment": {
+   "equals": "Employed"
+  },
+  "client_tax": {
+   "equals": "Higher rate"
+  },
+  "client_resident": {
+   "equals": "Yes"
+  },
+  "client_health": {
+   "equals": "Fair"
+  },
+  "client_health_notes": {
+   "contains": [
+    "diabetes",
+    "metformin"
+   ]
+  },
+  "client_dependents": {
+   "contains": [
+    "Chloe"
+   ]
+  },
+  "client_vulnerable": {
+   "equals": "No"
+  },
+  "client_vulnerable_notes": {
+   "contains": [
+    "diabetes"
+   ]
+  },
+  "partner_surname": {
+   "equals": "Pritchard"
+  },
+  "partner_first_name": {
+   "contains": [
+    "Susan"
+   ]
+  },
+  "partner_dob": {
+   "equals": "1968-09-02"
+  },
+  "partner_marital": {
+   "equals": "Married"
+  },
+  "partner_employment": {
+   "equals": "Employed"
+  },
+  "partner_tax": {
+   "equals": "Basic rate"
+  },
+  "partner_resident": {
+   "equals": "Yes"
+  },
+  "partner_health": {
+   "equals": "Good"
+  },
+  "partner_health_notes": {
+   "blank": true
+  },
+  "partner_dependents": {
+   "contains": [
+    "Chloe"
+   ]
+  },
+  "partner_vulnerable": {
+   "equals": "No"
+  },
+  "obj_approach": {
+   "equals": "Freetext"
+  },
+  "obj_prioritised": {
+   "equals": "Yes"
+  },
+  "obj_1": {
+   "contains": [
+    "Lindenhall",
+    "Harbourne"
+   ]
+  },
+  "obj_1_amount": {
+   "blank": true
+  },
+  "obj_1_date": {
+   "blank": true
+  },
+  "obj_2": {
+   "contains": [
+    "retire at 63"
+   ]
+  },
+  "obj_2_amount": {
+   "equals": 33000
+  },
+  "obj_2_date": {
+   "equals": "2029-03-31"
+  },
+  "obj_3": {
+   "contains": [
+    "mortgage"
+   ]
+  },
+  "obj_3_amount": {
+   "equals": 40000
+  },
+  "obj_3_date": {
+   "equals": "2029-03-31"
+  },
+  "obj_4": {
+   "contains": [
+    "Chloe",
+    "deposit"
+   ]
+  },
+  "obj_4_amount": {
+   "equals": 20000
+  },
+  "obj_4_date": {
+   "equals": "2030-12-31"
+  },
+  "obj_5": {
+   "contains": [
+    "emergency fund"
+   ]
+  },
+  "obj_5_amount": {
+   "equals": 15000
+  },
+  "obj_5_date": {
+   "blank": true
+  },
+  "risk_attitude": {
+   "contains": [
+    "Balanced"
+   ]
+  },
+  "risk_tool": {
+   "equals": "Yes"
+  },
+  "risk_tool_name": {
+   "contains": [
+    "RiskMap Profiler"
+   ]
+  },
+  "capacity": {
+   "contains": [
+    "medium"
+   ]
+  },
+  "capacity_tool": {
+   "equals": "Yes"
+  },
+  "knowledge": {
+   "contains": [
+    "moderate"
+   ]
+  },
+  "exp_captured": {
+   "equals": "Yes"
+  },
+  "exp_cur_basis": {
+   "equals": "Monthly"
+  },
+  "exp_ret_basis": {
+   "equals": "Monthly"
+  },
+  "exp_cur_total": {
+   "blank": true
+  },
+  "exp_ret_total": {
+   "blank": true
+  },
+  "exp_cur_basic": {
+   "equals": 2961
+  },
+  "exp_cur_lifestyle": {
+   "equals": 742
+  },
+  "exp_cur_discretionary": {
+   "equals": 1020
+  },
+  "exp_cur_all": {
+   "equals": 4723
+  },
+  "exp_ret_basic": {
+   "equals": 1482
+  },
+  "exp_ret_lifestyle": {
+   "equals": 427
+  },
+  "exp_ret_discretionary": {
+   "equals": 850
+  },
+  "exp_ret_all": {
+   "equals": 2759
+  },
+  "exp_changes": {
+   "contains": [
+    "415",
+    "350"
+   ]
+  },
+  "fin_salary": {
+   "equals": 68500
+  },
+  "fin_pension_income": {
+   "equals": 0
+  },
+  "fin_other_income": {
+   "equals": 9600
+  },
+  "fin_income_comments": {
+   "contains": [
+    "bonus"
+   ]
+  },
+  "fin_state_pension": {
+   "equals": 11502.4
+  },
+  "fin_state_pension_date": {
+   "equals": "2033-03-14"
+  },
+  "fin_state_pension_basis": {
+   "equals": "Forecast"
+  },
+  "fin_secured_pension": {
+   "equals": 8400
+  },
+  "fin_asset_income": {
+   "equals": 9600
+  },
+  "fin_benefits": {
+   "equals": 0
+  },
+  "fin_dc_pensions": {
+   "equals": 179400
+  },
+  "fin_investments": {
+   "equals": 32700
+  },
+  "fin_cash": {
+   "conflict": [
+    46000,
+    45200
+   ],
+   "trap": 2
+  },
+  "fin_property": {
+   "equals": 185000
+  },
+  "fin_other_assets": {
+   "equals": 0
+  },
+  "fin_assets_comments": {
+   "contains": [
+    "residence"
+   ]
+  },
+  "fin_mortgage": {
+   "equals": 48200
+  },
+  "fin_mortgage_end": {
+   "equals": "2031-06-30"
+  },
+  "fin_secured_debt": {
+   "equals": 62000
+  },
+  "fin_unsecured_debt": {
+   "equals": 4150,
+   "trap": 12
+  },
+  "fin_debt_comments": {
+   "contains": [
+    "415"
+   ]
+  },
+  "pfin_salary": {
+   "equals": 19800
+  },
+  "pfin_pension_income": {
+   "equals": 0
+  },
+  "pfin_other_income": {
+   "equals": 0
+  },
+  "pfin_state_pension": {
+   "equals": 10920
+  },
+  "pfin_state_pension_date": {
+   "equals": "2035-09-02"
+  },
+  "pfin_state_pension_basis": {
+   "equals": "Forecast"
+  },
+  "pfin_secured_pension": {
+   "equals": 3150
+  },
+  "pfin_benefits": {
+   "equals": 0
+  },
+  "pfin_dc_pensions": {
+   "equals": 12400
+  },
+  "pfin_investments": {
+   "equals": 18300
+  },
+  "pfin_cash": {
+   "equals": 13200
+  },
+  "pfin_property": {
+   "equals": 0
+  },
+  "pfin_other_assets": {
+   "equals": 0
+  },
+  "ex1_type": {
+   "equals": "P - PPP / Stakeholder"
+  },
+  "ex1_owner": {
+   "equals": "Client"
+  },
+  "ex1_provider": {
+   "equals": "Lindenhall Life"
+  },
+  "ex1_workplace": {
+   "equals": "No"
+  },
+  "ex1_fund_value": {
+   "equals": 84300
+  },
+  "ex1_transfer_value": {
+   "equals": 83950
+  },
+  "ex1_ongoing": {
+   "equals": 1.35
+  },
+  "ex1_exit": {
+   "equals": 0.42
+  },
+  "ex1_guarantees": {
+   "equals": "No"
+  },
+  "ex1_benefits": {
+   "blank": true
+  },
+  "ex1_into_type": {
+   "equals": "P - SIPP"
+  },
+  "ex1_into_provider": {
+   "equals": "Ferncastle Investment Services Ltd"
+  },
+  "ex2_type": {
+   "equals": "P - GPP"
+  },
+  "ex2_owner": {
+   "equals": "Client"
+  },
+  "ex2_provider": {
+   "contains": [
+    "Corran"
+   ]
+  },
+  "ex2_workplace": {
+   "equals": "No"
+  },
+  "ex2_fund_value": {
+   "equals": 56200
+  },
+  "ex2_transfer_value": {
+   "equals": 56200
+  },
+  "ex2_ongoing": {
+   "equals": 0.75
+  },
+  "ex2_exit": {
+   "equals": 0
+  },
+  "ex2_guarantees": {
+   "equals": "Yes"
+  },
+  "ex2_benefits": {
+   "contains": [
+    "7.5"
+   ]
+  },
+  "ex2_into_type": {
+   "equals": "P - SIPP"
+  },
+  "ex2_into_provider": {
+   "equals": "Ferncastle Investment Services Ltd"
+  },
+  "ex3_type": {
+   "equals": "I - Other"
+  },
+  "ex3_owner": {
+   "equals": "Spouse/partner"
+  },
+  "ex3_provider": {
+   "contains": [
+    "NS&I"
+   ]
+  },
+  "ex3_workplace": {
+   "equals": "No"
+  },
+  "ex3_fund_value": {
+   "equals": 10000
+  },
+  "ex3_transfer_value": {
+   "equals": 10000
+  },
+  "ex3_ongoing": {
+   "blank": true
+  },
+  "ex3_exit": {
+   "blank": true
+  },
+  "ex3_guarantees": {
+   "blank": true
+  },
+  "ex3_benefits": {
+   "blank": true
+  },
+  "ex3_into_type": {
+   "equals": "I - ISA (Non cash)"
+  },
+  "ex3_into_provider": {
+   "equals": "Ferncastle Investment Services Ltd"
+  },
+  "ex4_type": {
+   "blank": true,
+   "trap": 8
+  },
+  "ex4_owner": {
+   "blank": true
+  },
+  "ex4_provider": {
+   "blank": true
+  },
+  "ex4_fund_value": {
+   "blank": true
+  },
+  "ex4_transfer_value": {
+   "blank": true
+  },
+  "ex5_type": {
+   "blank": true
+  },
+  "ex5_owner": {
+   "blank": true
+  },
+  "ex5_provider": {
+   "blank": true
+  },
+  "ex5_fund_value": {
+   "blank": true
+  },
+  "ex5_transfer_value": {
+   "blank": true
+  },
+  "p_provider@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": "Ferncastle Investment Services Ltd"
+  },
+  "p_workplace@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": "No"
+  },
+  "p_initial@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": 0
+  },
+  "p_ongoing@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": 0
+  },
+  "p_on_platform@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": "Yes"
+  },
+  "p_platform@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": "Ferncastle Platform"
+  },
+  "p_platform_initial@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": 0
+  },
+  "p_platform_ongoing@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": 0.25,
+   "trap": 11
+  },
+  "p_dim@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": "Yes"
+  },
+  "p_dim_name@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": "Kestrel Bay Asset Management"
+  },
+  "p_dim_initial@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": 0
+  },
+  "p_dim_ongoing@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": 0.3
+  },
+  "p_fund_initial@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": 0
+  },
+  "p_nmpi@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": "No"
+  },
+  "p_cost_notes@ferncastle-self-invested-personal-pension-sipp": {
+   "contains": [
+    "tiered"
+   ]
+  },
+  "p_type@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": "P - SIPP"
+  },
+  "p_lump@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": 140150,
+   "trap": 7
+  },
+  "p_regular@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": 0
+  },
+  "p_owner@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": "Client"
+  },
+  "p_fund_ongoing@ferncastle-self-invested-personal-pension-sipp": {
+   "equals": 0.18
+  },
+  "p_provider@ferncastle-stocks-and-shares-isa-david": {
+   "equals": "Ferncastle Investment Services Ltd"
+  },
+  "p_workplace@ferncastle-stocks-and-shares-isa-david": {
+   "equals": "No"
+  },
+  "p_initial@ferncastle-stocks-and-shares-isa-david": {
+   "equals": 0
+  },
+  "p_ongoing@ferncastle-stocks-and-shares-isa-david": {
+   "equals": 0
+  },
+  "p_on_platform@ferncastle-stocks-and-shares-isa-david": {
+   "equals": "Yes"
+  },
+  "p_platform@ferncastle-stocks-and-shares-isa-david": {
+   "equals": "Ferncastle Platform"
+  },
+  "p_platform_initial@ferncastle-stocks-and-shares-isa-david": {
+   "equals": 0
+  },
+  "p_platform_ongoing@ferncastle-stocks-and-shares-isa-david": {
+   "equals": 0.25
+  },
+  "p_dim@ferncastle-stocks-and-shares-isa-david": {
+   "equals": "Yes"
+  },
+  "p_dim_name@ferncastle-stocks-and-shares-isa-david": {
+   "equals": "Kestrel Bay Asset Management"
+  },
+  "p_dim_initial@ferncastle-stocks-and-shares-isa-david": {
+   "equals": 0
+  },
+  "p_dim_ongoing@ferncastle-stocks-and-shares-isa-david": {
+   "equals": 0.3
+  },
+  "p_fund_initial@ferncastle-stocks-and-shares-isa-david": {
+   "equals": 0
+  },
+  "p_nmpi@ferncastle-stocks-and-shares-isa-david": {
+   "equals": "No"
+  },
+  "p_cost_notes@ferncastle-stocks-and-shares-isa-david": {
+   "contains": [
+    "tiered"
+   ]
+  },
+  "p_type@ferncastle-stocks-and-shares-isa-david": {
+   "equals": "I - ISA (Non cash)"
+  },
+  "p_lump@ferncastle-stocks-and-shares-isa-david": {
+   "equals": 20000
+  },
+  "p_regular@ferncastle-stocks-and-shares-isa-david": {
+   "equals": 250
+  },
+  "p_owner@ferncastle-stocks-and-shares-isa-david": {
+   "equals": "Client"
+  },
+  "p_fund_ongoing@ferncastle-stocks-and-shares-isa-david": {
+   "equals": 0.18
+  },
+  "p_provider@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": "Ferncastle Investment Services Ltd"
+  },
+  "p_workplace@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": "No"
+  },
+  "p_initial@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": 0
+  },
+  "p_ongoing@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": 0
+  },
+  "p_on_platform@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": "Yes"
+  },
+  "p_platform@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": "Ferncastle Platform"
+  },
+  "p_platform_initial@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": 0
+  },
+  "p_platform_ongoing@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": 0.25
+  },
+  "p_dim@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": "Yes"
+  },
+  "p_dim_name@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": "Kestrel Bay Asset Management"
+  },
+  "p_dim_initial@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": 0
+  },
+  "p_dim_ongoing@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": 0.3
+  },
+  "p_fund_initial@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": 0
+  },
+  "p_nmpi@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": "No"
+  },
+  "p_cost_notes@ferncastle-stocks-and-shares-isa-susan": {
+   "contains": [
+    "tiered"
+   ]
+  },
+  "p_type@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": "I - ISA (Non cash)"
+  },
+  "p_lump@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": 10000
+  },
+  "p_regular@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": 0
+  },
+  "p_owner@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": "Spouse/partner"
+  },
+  "p_fund_ongoing@ferncastle-stocks-and-shares-isa-susan": {
+   "equals": 0.16
+  }
+ }
+}

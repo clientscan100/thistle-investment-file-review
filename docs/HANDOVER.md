@@ -36,8 +36,8 @@ Written 23 Dec 2026. Repo `clientscan100/thistle-investment-file-review`, live a
 - **"Switched out of" rule is one prompt sentence** (`lib/iaat/existing.ts`). A report that words a partial cash-in differently could still be misread.
 - **Not rechecked against the key:** the 10 "not found" answers, SIPP regular contribution (key says £0), firm name without "Ltd", capacity-for-loss tool name (now "worked out", not "found").
 - **Existing documents keep their old readings** until re-read. Only new uploads and "Fill in again" use 5.6.
-- **No automated tests** in the repo. The only script is `pnpm typecheck`.
-- **Test pack is outside Git** (see section 4), and its zip still holds the old answer key.
+- **No unit tests.** The only checks are `pnpm typecheck` and the two Pritchard scripts in section 4, which need a running dev server and call the live database.
+- **Product naming varies between runs.** The SIPP came back as `...-sipp-david` in one run and `...-sipp` in another. The test accepts both; the app output differs. IDs are built from the product name in `lib/iaat/run.ts`.
 - **Template questions to Thistle, no reply yet:** KYC date note, all-in expenditure figure, "Pension" example in cell G179. Code assumes KYC = Fact Find last updated, all-in totals go in comments (row 114, never row 104), G179 ignored. Template: `lib/iaat/template.xlsx`, `lib/iaat/workbook.ts`.
 - **Unconfirmed:** the label "Investment Advice Assessment (IAAT)" is not confirmed by Thistle. Azure sign-in being enabled in this Supabase project is not confirmed in this chat.
 - **Demo video** still shows old wording (`public/video/filetrace-demo.mp4`).
@@ -45,9 +45,15 @@ Written 23 Dec 2026. Repo `clientscan100/thistle-investment-file-review`, live a
 
 ## 4. Acceptance tests
 
-No test files exist. The test is the made-up **Pritchard** case: Fact Find, Attitude to Risk Questionnaire, Suitability Report (PDFs), an answer key by sheet row, and a traps sheet, in `/vercel/share/artifacts/iaat-test-docs/`. This is **not in Git**; copy it somewhere durable. Re-run scripts `.v0tmp/retest.mjs` (re-read the 3 PDFs) and `.v0tmp/retest-iaat.mjs` (IAAT only) are git-ignored and local.
+The test is the made-up **Pritchard** case. Everything is in `tests/fixtures/pritchard/`: the three PDFs (Fact Find, Attitude to Risk Questionnaire, Suitability Report), the corrected answer key (`Pritchard - IAAT answer key.md`, by sheet row), the traps sheet (`Pritchard - Test scenario and traps.pdf`, written before the Premium Bonds correction, so it lists two existing products where the key lists three), `expected.json` (217 expected fields by field ID) and `baseline.json`. All data is invented; no real client data.
 
-Expected on the current build (reference values, not formal thresholds):
+Both scripts need the dev server running, `SUPABASE_SERVICE_ROLE_KEY` in `.env.development.local`, and a case holding exactly those three PDFs (`IAAT_TEST_CASE_ID`, `IAAT_TEST_USER_ID` override the defaults). They write to the live Supabase project, so run them only against the local dev server.
+- `pnpm test:read` (`scripts/retest.mjs`): re-reads the three PDFs in parallel and prints status, characters and gaps. Exits 1 if any document is not "done". Run it before `test:iaat`.
+- `pnpm test:iaat` (`scripts/retest-iaat.mjs`): runs the IAAT, then prints match / mismatch / not found per field and totals. Exits 1 if a field listed in `baseline.json` now mismatches. A field that matched and is now "not found" is a warning only. `--compare-only <file>` compares a saved result without a run; `--write-baseline` records the current matches.
+- Baseline (23 Dec, Sonnet 5.6): **215 match, 1 mismatch, 1 not found** of 217. Mismatch: `fin_debt_comments` (key expects the £415 car loan note). Not found: `ex3_transfer_value` (£10,000 NS&I).
+- A product can come back named by owner (`...-sipp-david`). The compare accepts that suffix.
+
+Also expected on the current build (reference values from earlier runs, not formal thresholds):
 - Exactly 1 conflict: cash £46,000 against £45,200.
 - Not found 10 or fewer; found about 131 (Sonnet 5 was 122).
 - KYC 15/09/2026; insistent client "No"; initial charge £3,403; SIPP lump sum £140,150.
@@ -60,11 +66,10 @@ Also run `pnpm typecheck`.
 
 ## 5. Next tasks, in priority order
 
-1. Save the Pritchard pack and corrected key (rebuild the zip) in a durable place, ideally with a script in Git.
-2. Run Pritchard 2 to 3 more times on 5.6; record variance, token cost and time per run.
-3. Test temperature 0 on IAAT questions, then Opus 5.6 on pension and expenditure questions only.
-4. Check the remaining 10 "not found" answers against the key.
-5. Get Thistle's answers to the 3 template questions; adjust assumptions if they differ.
-6. Collect 10 to 15 hand-completed real cases and measure accuracy.
-7. Build the IAAT summary tab.
-8. Housekeeping: delete leftover local branch and tracking refs; confirm Azure sign-in; re-render the demo video.
+1. Run `pnpm test:iaat` 2 to 3 more times on 5.6; record variance, token cost and time per run. Do not change `baseline.json` until the spread is known.
+2. Test temperature 0 on IAAT questions, then Opus 5.6 on pension and expenditure questions only, using `pnpm test:iaat` to compare.
+3. Look at the two misses (`fin_debt_comments`, `ex3_transfer_value`) and decide whether the key or the code is wrong.
+4. Get Thistle's answers to the 3 template questions; adjust assumptions if they differ.
+5. Collect 10 to 15 hand-completed real cases and measure accuracy.
+6. Build the IAAT summary tab.
+7. Housekeeping: delete leftover local branch and tracking refs; confirm Azure sign-in; re-render the demo video.
