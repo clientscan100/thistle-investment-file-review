@@ -15,7 +15,7 @@ import type { GatewayProviderOptions } from '@ai-sdk/gateway'
  */
 
 /** The single model used for every generation in the app. */
-export const AI_MODEL = 'anthropic/claude-sonnet-5'
+export const AI_MODEL = 'anthropic/claude-sonnet-5.6'
 
 /**
  * Region pinned for provider-side inference and at-rest storage.
