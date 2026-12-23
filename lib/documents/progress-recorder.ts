@@ -2,6 +2,8 @@ import 'server-only'
 
 import type { ExtractionProgress, OnProgress } from '@/lib/documents/progress'
 
+const STOP_WAIT_MS = 5_000
+
 /**
  * Saves progress one write at a time, skipping to the newest value, so writes from parallel page reads
  * cannot land out of order. A failed save is logged and never interrupts the read.
@@ -31,10 +33,17 @@ export function createProgressRecorder(save: (progress: ExtractionProgress) => P
 
   return {
     record,
-    /** Drops anything unsaved and waits for the write in flight, so it cannot land after the final result. */
+    /**
+     * Drops anything unsaved and waits for the write in flight, so it cannot land after the final result.
+     * The wait is capped: a hung progress write must never stop the result itself from being saved,
+     * and a late progress write cannot overwrite it because it only applies while the status is running.
+     */
     async stop() {
       latest = null
-      await writing
+      if (!writing) return
+      let timer: ReturnType<typeof setTimeout> | undefined
+      await Promise.race([writing, new Promise<void>((resolve) => (timer = setTimeout(resolve, STOP_WAIT_MS)))])
+      clearTimeout(timer)
     },
   }
 }

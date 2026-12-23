@@ -6,9 +6,11 @@ import { createProgressRecorder } from '@/lib/documents/progress-recorder'
 import { reportToMarkdown } from '@/lib/documents/report'
 import { createServiceClient } from '@/lib/supabase/server'
 
+import { STALE_READ_MS } from '@/lib/documents/running'
+
 export const maxDuration = 300
 
-const STALE_RUNNING_MS = 10 * 60 * 1000
+const STALE_RUNNING_MS = STALE_READ_MS
 /** Stop starting new work well before the platform limit so the result can still be saved. */
 const TIME_BUDGET_MS = 235_000
 
@@ -54,7 +56,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const report = await extractDocument(new Uint8Array(await file.arrayBuffer()), doc.mime_type, startedAt + TIME_BUDGET_MS, progress.record)
     await progress.stop()
 
-    await service
+    const { error: saveError } = await service
       .from('client_documents')
       .update({
         extraction_status: 'done',
@@ -68,6 +70,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
         extraction_progress: null,
       })
       .eq('id', id)
+    if (saveError) throw new Error(`result not saved: ${saveError.message}`)
 
     return NextResponse.json({ ok: true })
   } catch (error) {

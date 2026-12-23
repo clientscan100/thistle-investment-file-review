@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getMembership, getRequestUser } from '@/lib/auth/session'
 import type { CaseStatus } from '@/lib/cases/status'
 import type { ExtractionProgress } from '@/lib/documents/progress'
+import { isStaleRead } from '@/lib/documents/running'
 import { isSheetRunning } from '@/lib/iaat/running'
 import type { SheetProgress } from '@/lib/iaat/types'
 
@@ -21,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ caseId:
   const [documents, sheet] = await Promise.all([
     supabase
       .from('client_documents')
-      .select('id, extraction_status, extraction_progress')
+      .select('id, extraction_status, extraction_progress, extracted_at')
       .eq('case_id', caseId)
       .eq('company_id', membership.companyId),
     supabase
@@ -34,11 +35,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ caseId:
   if (documents.error || sheet.error) return NextResponse.json({ error: 'Could not check progress.' }, { status: 500, headers: NO_STORE })
 
   const body: CaseStatus = {
-    documents: documents.data.map((d) => ({
-      id: d.id,
-      status: d.extraction_status,
-      progress: d.extraction_progress as ExtractionProgress | null,
-    })),
+    documents: documents.data.map((d) => {
+      const stopped = isStaleRead(d.extraction_status, d.extracted_at)
+      return {
+        id: d.id,
+        status: stopped ? 'failed' : d.extraction_status,
+        progress: stopped ? null : (d.extraction_progress as ExtractionProgress | null),
+      }
+    }),
     sheet: sheet.data
       ? {
           running: isSheetRunning(sheet.data.status, sheet.data.started_at),

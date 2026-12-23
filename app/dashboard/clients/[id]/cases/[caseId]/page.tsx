@@ -10,6 +10,7 @@ import { DocumentUploader } from '@/components/documents/document-uploader'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 import type { ExtractionProgress } from '@/lib/documents/progress'
 import { parseBlockChecks } from '@/lib/documents/report'
+import { shownStatus } from '@/lib/documents/running'
 import { isManager, requireMember } from '@/lib/auth/session'
 
 export const metadata = { title: 'Case' }
@@ -19,17 +20,21 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   if (!z.string().uuid().safeParse(id).success || !z.string().uuid().safeParse(caseId).success) notFound()
   const { supabase, membership } = await requireMember()
 
-  const [{ data: kase }, { data: client }, { data: projects }, { data: documents }] = await Promise.all([
+  const [{ data: kase }, { data: client }, { data: projects }, { data: rawDocuments }] = await Promise.all([
     supabase.from('cases').select('id, case_ref, project_id').eq('id', caseId).eq('client_id', id).maybeSingle(),
     supabase.from('clients').select('legal_entity_name').eq('id', id).maybeSingle(),
     supabase.from('projects').select('id, project_ref').eq('client_id', id).order('project_ref'),
     supabase
       .from('client_documents')
-      .select('id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, content_chars, content_truncated, created_at, gap_count, block_checks, to_check:extraction_report->stats->>reviewBlocks, extracted_count:extraction_report->stats->>blocks')
+      .select('id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, extracted_at, content_chars, content_truncated, created_at, gap_count, block_checks, to_check:extraction_report->stats->>reviewBlocks, extracted_count:extraction_report->stats->>blocks')
       .eq('case_id', caseId)
       .order('created_at', { ascending: false }),
   ])
   if (!kase || !client) notFound()
+  const documents = (rawDocuments ?? []).map((d) => {
+    const shown = shownStatus(d.extraction_status, d.extracted_at, d.extraction_error)
+    return { ...d, extraction_status: shown.status, extraction_error: shown.error }
+  })
   const project = projects?.find((p) => p.id === kase.project_id)
 
   return (

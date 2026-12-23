@@ -8,7 +8,8 @@ import { DocumentActions } from '@/components/documents/document-actions'
 import { DocumentContent } from '@/components/documents/document-content'
 import { DocumentViewerProvider } from '@/components/documents/document-viewer'
 import { ExtractionReportView } from '@/components/documents/extraction-report-view'
-import { ExtractionStatusBadge, type ExtractionStatus } from '@/components/documents/extraction-status-badge'
+import { ExtractionStatusBadge } from '@/components/documents/extraction-status-badge'
+import { shownStatus } from '@/lib/documents/running'
 import { ResultsStepper } from '@/components/documents/results-stepper'
 import { Button } from '@/components/ui/button'
 import { parseUploadedIds } from '@/lib/documents/results-link'
@@ -48,7 +49,7 @@ export default async function DocumentPage({
   const client = kase.clients as unknown as { legal_entity_name: string } | null
   const project = kase.projects as unknown as { project_ref: string } | null
 
-  const status = doc.extraction_status as ExtractionStatus
+  const { status, error: extractionError } = shownStatus(doc.extraction_status, doc.extracted_at, doc.extraction_error)
   // Documents read before the report existed have no report and fall back to plain text.
   const report = (doc.extraction_report as ExtractionReport | null) ?? null
 
@@ -89,9 +90,9 @@ export default async function DocumentPage({
       />
       <div className="flex flex-col gap-4 px-6 py-6 lg:px-10">
         <ResultsStepper caseHref={caseHref} ids={parseUploadedIds(uploaded)} currentId={doc.id} />
-        {status === 'failed' && doc.extraction_error ? (
+        {status === 'failed' && extractionError ? (
           <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {doc.extraction_error}
+            {extractionError}
           </p>
         ) : null}
         {status === 'done' && report ? (
