@@ -36,6 +36,8 @@ const DRAWING = 'xl/drawings/vmlDrawing1.vml'
 const PRODUCT_COLUMNS = ['G', 'L', 'Q', 'V', 'AA']
 const PRODUCT_COUNT_CELL = 'G177'
 const PROJECT_CELL = 'G5'
+const REVIEWER_CELL = 'G9'
+const REVIEW_DATE_CELL = 'G10'
 
 /** The template arrives with made-up answers ("ruth jones"). None may survive into a real case. */
 const EXAMPLE_CELLS = [
@@ -275,11 +277,15 @@ export type WorkbookInput = {
   result: IaatResult
   reviews: Review[]
   caseRef: string
+  /** Cases outside a project have no project reference, so the case reference stands in for it. */
   projectRef: string | null
   filledAt: string
+  /** The person downloading the sheet and the day they did so, for the "Reviewer" and "Date of review" cells. */
+  reviewer: string | null
+  reviewedOn: string
 }
 
-export async function buildWorkbook({ result, reviews, caseRef, projectRef, filledAt }: WorkbookInput): Promise<Buffer> {
+export async function buildWorkbook({ result, reviews, caseRef, projectRef, filledAt, reviewer, reviewedOn }: WorkbookInput): Promise<Buffer> {
   const zip = await JSZip.loadAsync(await readFile(TEMPLATE))
   const read = async (name: string) => {
     const file = zip.file(name)
@@ -293,7 +299,9 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
   const audit: string[][] = []
 
   EXAMPLE_CELLS.forEach((ref) => sheet.clear(ref))
-  if (projectRef) sheet.text(PROJECT_CELL, projectRef)
+  sheet.text(PROJECT_CELL, projectRef ?? caseRef)
+  if (reviewer) sheet.text(REVIEWER_CELL, reviewer)
+  sheet.text(REVIEW_DATE_CELL, reviewedOn)
 
   const comments: string[] = []
   // An objective shares its page reference with its amount and date.
