@@ -78,8 +78,17 @@ const MONEY = { kind: 'money' } as FieldDef
 
 const ROUNDING_TOLERANCE = 0.05
 
-/** The reader sometimes forgets to mark a rounded figure, so the words quoted for it are checked as well. */
-const statesRounded = (quote: string) => /\b(about|around|approx\.?|approximately|roughly|circa|c\.)\s*£/i.test(quote)
+/**
+ * The reader sometimes forgets to mark a rounded figure, so the words quoted for it are checked as well.
+ * Only the words directly before this amount count: "£2,759 (about £33,100 a year)" gives an exact monthly figure.
+ */
+function statesRounded(quote: string, amount: string): boolean {
+  const target = Number(amount)
+  for (const m of quote.matchAll(/\b(about|around|approx\.?|approximately|roughly|circa|c\.)?\s*£\s?([\d,]+(?:\.\d+)?)/gi)) {
+    if (Number(m[2].replace(/,/g, '')) === target) return Boolean(m[1])
+  }
+  return false
+}
 const gbp = (n: number | string) => `£${Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 function check(raw: RawExpenditure, period: Period, documents: SourceDocument[]): Checked {
@@ -103,7 +112,7 @@ function check(raw: RawExpenditure, period: Period, documents: SourceDocument[])
     const f = figure(t, 'A total')
     if (!f) continue
     if (f.perYear === 0) ignored.push(`${formatSource(f.evidence)} shows ${gbp(0)}, which looks like an empty form, so it was ignored.`)
-    else totals.push({ ...f, covers: t.covers, leaves_out: t.leaves_out, household: t.household, approximate: Boolean(t.approximate) || statesRounded(f.evidence.quote) })
+    else totals.push({ ...f, covers: t.covers, leaves_out: t.leaves_out, household: t.household, approximate: Boolean(t.approximate) || statesRounded(f.evidence.quote, f.printed) })
   }
   // A rounded figure is only a competing answer when no exact figure exists for the same kind of spending.
   // The reader may label the rounded figure differently ("not stated" against "everything"), so a figure within 5% of an exact one is the same figure rounded.
