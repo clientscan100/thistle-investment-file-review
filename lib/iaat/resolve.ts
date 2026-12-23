@@ -22,7 +22,7 @@ const slashDate = (iso: string) => iso.split('-').reverse().join('/')
  */
 function keepFactFindValue(field: FieldDef, candidates: Candidate[], documents: SourceDocument[]): { candidates: Candidate[]; otherDates: string[] } {
   const same = { candidates, otherDates: [] }
-  if (!isComparable(field) || OWN_DATE_RULES.has(field.id) || candidates.length < 2) return same
+  if (!isComparable(field) || field.datesConflict || OWN_DATE_RULES.has(field.id) || candidates.length < 2) return same
   const dates = candidates.map((c) => c.asAt)
   if (dates.some((d) => !d) || new Set(dates).size !== dates.length) return same
   const factFinds = new Set(documents.filter((d) => d.type === 'fact_find').map((d) => d.id))

@@ -38,6 +38,8 @@ export type FieldDef = {
   foundWhen?: Record<string, RegExp>
   /** A risk label that a document calls the old or new name of another is the same answer, not a conflict. */
   renamedLabels?: boolean
+  /** A different figure in another document is a Conflict even when the documents date it differently. */
+  datesConflict?: boolean
   /** Printed on its own line above the answers written into commentCell. */
   commentHeading?: string
   /** Row in the Core Extraction tab. */
@@ -278,6 +280,7 @@ function financeFields(who: 'client' | 'partner'): FieldDef[] {
     label,
     kind: 'money',
     importance: 'essential',
+    ...(n === 'dc_pensions' ? {} : { datesConflict: true }),
     guidance: `${guidance} Use 0 only when a document says there is none. Do not include the main residence.`,
   })
   const specs: Spec[] = [
@@ -328,7 +331,7 @@ const EXISTING_SPECS: { name: string; row: number; label: string; kind: FieldKin
   { name: 'provider', row: 162, label: 'Provider name switched away from', kind: 'name', importance: 'essential', guidance: 'The company that provides the product being left.' },
   { name: 'workplace', row: 163, label: 'Is this the client\'s current workplace scheme?', kind: 'list', options: YES_NO, guidance: 'Yes only if the product being left is the client\'s current employer\'s scheme, which they still pay into through work.' },
   { name: 'fund_value', row: 164, label: 'Fund value at date of advice', kind: 'money', importance: 'essential', guidance: 'The value of the product at the date of advice, in pounds.' },
-  { name: 'transfer_value', row: 165, label: 'Transfer value', kind: 'money', importance: 'essential', guidance: 'The transfer value quoted by the provider, in pounds. It may differ from the fund value.' },
+  { name: 'transfer_value', row: 165, label: 'Transfer value', kind: 'money', importance: 'essential', guidance: 'The transfer value quoted by the provider, in pounds. It may differ from the fund value. For a product that is cashed in rather than transferred, such as Premium Bonds, there is no provider quote: use the amount being cashed in, mark the answer inferred and say so in reason.' },
   { name: 'ongoing', row: 166, label: 'Ongoing costs - Total (%)', kind: 'percent', guidance: 'The total yearly cost of the product being left, as a percentage. Never split or add figures yourself: if only separate costs are given, return not_found and say so in reason.' },
   { name: 'exit', row: 167, label: 'One off switch/exit costs (%)', kind: 'percent', guidance: 'The one-off charge for leaving the product, as a percentage. Use 0 only when a document says there is none.' },
   { name: 'guarantees', row: 168, label: 'Does the product contain guarantees or other benefits?', kind: 'list', options: YES_NO, judgement: true, guidance: 'Yes if the document records a guarantee or valuable benefit, such as a guaranteed annuity rate, protected tax-free cash, a guaranteed growth rate or a death benefit. No only if the documents say there are none.' },
