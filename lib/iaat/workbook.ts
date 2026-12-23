@@ -34,15 +34,15 @@ const COMMENTS = 'xl/comments1.xml'
 const DRAWING = 'xl/drawings/vmlDrawing1.vml'
 
 const PRODUCT_COLUMNS = ['G', 'L', 'Q', 'V', 'AA']
-const PRODUCT_COUNT_CELL = 'G176'
+const PRODUCT_COUNT_CELL = 'G177'
 const PROJECT_CELL = 'G5'
 
 /** The template arrives with made-up answers ("ruth jones"). None may survive into a real case. */
 const EXAMPLE_CELLS = [
-  'Y7', 'Y8', 'Y14', 'Y15', 'Y19', 'G9', 'G10', 'U67', 'U68', 'U69',
-  ...range('G', 18, 27), 'G37', ...range('G', 40, 54), 'G62', 'G63', ...range('G', 67, 71), ...range('G', 79, 88),
-  'G94', 'G95', 'G100', 'G103', ...range('G', 120, 151), ...range('G', 179, 201), ...range('O', 17, 201),
-  ...range('Y', 120, 143), 'G156', ...range('G', 159, 170), ...['L', 'Q', 'V', 'AA'].flatMap((column) => range(column, 159, 170)),
+  'Y7', 'Y8', 'Y14', 'Y15', 'Y19', 'G9', 'G10', 'U68', 'U69', 'U70',
+  ...range('G', 18, 28), 'G38', ...range('G', 41, 55), 'G63', 'G64', ...range('G', 68, 72), ...range('G', 80, 89),
+  'G95', 'G96', 'G101', 'G104', ...range('G', 121, 152), ...range('G', 180, 202), ...range('O', 17, 202),
+  ...range('Y', 121, 144), 'G157', ...range('G', 160, 171), ...['L', 'Q', 'V', 'AA'].flatMap((column) => range(column, 160, 171)),
 ]
 
 const STYLE = { heading: '499', header: '497', body: '498' }
@@ -51,8 +51,8 @@ const LINE_HEIGHT = 15
 /** The most Excel allows. */
 const MAX_ROW_HEIGHT = 409
 /** Rows where text can run to several lines, with roughly how many characters fit across their merged cells. */
-const LONG_TEXT_ROWS: Record<number, number> = { 67: 200, 68: 200, 69: 200, 70: 200, 71: 200, 73: 260, 84: 260, 94: 260, 124: 260, 144: 260, 151: 260, 168: 40 }
-const EXPENDITURE_COMMENTS = { cell: 'G114', row: 114, charactersPerLine: 260 }
+const LONG_TEXT_ROWS: Record<number, number> = { 68: 200, 69: 200, 70: 200, 71: 200, 72: 200, 74: 260, 85: 260, 95: 260, 125: 260, 145: 260, 152: 260, 169: 40 }
+const EXPENDITURE_COMMENTS = { cell: 'G115', row: 115, charactersPerLine: 260 }
 
 function range(column: string, from: number, to: number) {
   return Array.from({ length: to - from + 1 }, (_, i) => `${column}${from + i}`)
@@ -136,9 +136,9 @@ function writeValue(sheet: SheetEditor, ref: string, item: SheetItem) {
   else sheet.text(ref, value)
 }
 
-/** Four cells in row 185 show whole percentages, which would display 0.15% as 0%. Row 186 has the right format. */
+/** Four cells in row 186 show whole percentages, which would display 0.15% as 0%. Row 187 has the right format. */
 function percentStyle(sheet: SheetEditor, ref: string) {
-  return /^(L|Q|V|AA)185$/.test(ref) ? sheet.style(ref.replace('185', '186')) : undefined
+  return /^(L|Q|V|AA)186$/.test(ref) ? sheet.style(ref.replace('186', '187')) : undefined
 }
 
 function valueEvidence(item: SheetItem): Evidence[] {
@@ -305,7 +305,7 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
     audit.push(auditRow(SECTION_TITLE[field.section], item))
     if (!cell) {
       if (item.value !== null) {
-        const basisCell = field.section === 'retirement' ? 'Y103' : 'G103'
+        const basisCell = field.section === 'retirement' ? 'Y104' : 'G104'
         notes.push({ ref: basisCell, text: `FileTrace: ${field.label} of ${displayValue(field, item.value)} is not in the sheet, because this question is blank.` })
       }
       continue
