@@ -33,6 +33,28 @@ function keepFactFindValue(field: FieldDef, candidates: Candidate[], documents: 
   return { candidates: [keep], otherDates }
 }
 
+const RENAME_NOTE = /\b(?:old|older|former|formerly|previous|previously|renamed|now called|now known as|current name|new name|newer name|equivalent|same (?:risk )?(?:level|profile|category|rating))\b/i
+
+/**
+ * When a document says one risk label is the old or new name of another ("Moderate" in version 3 is "Balanced" in
+ * version 4), they are one answer. The preferred source's label stays and the other label is mentioned in the note.
+ */
+function mergeRenamedLabels(field: FieldDef, candidates: Candidate[]): Candidate[] {
+  if (!field.renamedLabels || candidates.length < 2) return candidates
+  const [best, ...others] = candidates
+  const renamed = (c: Candidate) => c.note !== null && RENAME_NOTE.test(c.note)
+  if (!others.every(renamed) && !(candidates.length === 2 && renamed(best))) return candidates
+  const labels = others.map((c) => `"${c.value}"`).join(', ')
+  return [{ ...best, evidence: [...best.evidence, ...others.flatMap((c) => c.evidence)], note: `${best.note ? `${best.note} ` : ''}Another document calls this ${labels}.` }]
+}
+
+/** The pattern for this answer, for a judgement question that is Found when the quoted words say it outright. */
+function statedByQuote(field: FieldDef, best: Candidate): boolean {
+  if (!field.judgement || !field.foundWhen) return false
+  const key = Object.keys(field.foundWhen).find((k) => k.toLowerCase() === best.value.toLowerCase())
+  return Boolean(key && best.evidence.some((e) => field.foundWhen![key].test(e.quote)))
+}
+
 export const blankAnswer = (status: Answer['status'], reason: string | null = null): Answer => ({ status, value: null, reason, candidates: [], warnings: [] })
 
 type Checked = { candidates: Candidate[]; rejected: string[] }
@@ -128,7 +150,7 @@ export function resolveAnswer(
   }
 
   const dated = keepFactFindValue(field, candidates, documents)
-  candidates = dated.candidates
+  candidates = mergeRenamedLabels(field, dated.candidates)
   const best = candidates[0]
   if (isOffList(field, best.value)) warnings.push('This wording is not on the sheet\'s list. Excel will accept it, with a prompt.')
 
@@ -136,6 +158,8 @@ export function resolveAnswer(
   let reason = first?.reason ?? null
   if (isComparable(field) && candidates.length > 1) {
     status = 'conflict'
+  } else if (statedByQuote(field, best)) {
+    reason = null
   } else if (field.judgement || first?.outcome !== 'stated') {
     status = 'worked_out'
   } else if (!best.evidence.some((e) => quoteStates(field, best.value, e.quote))) {
