@@ -48,7 +48,8 @@ const describe = (name: FieldName) => {
 const QUESTION = `List every EXISTING product the adviser recommends the client moves money OUT of (switches, transfers, replaces or cashes in), in the order the report gives them.
 
 - One entry per existing product plan or wrapper. Funds inside a plan are not separate products. If several plans are moved into one new product, list each old plan on its own.
-- Leave out existing products that stay as they are, products that were looked at but not moved, and the new products being recommended.
+- Cash in a bank, building society or savings account is only an existing product being moved when the report says the account or holding is closed, transferred or cashed in (for example "cashes in her Premium Bonds"). Taking an amount out of a savings or cash balance to pay into a new product is where the money comes from, not a product being left: the account stays open, so leave it out, even when the amount is named.
+- Leave out existing products that stay as they are, including any the report says the client will "keep", products that were looked at but not moved, and the new products being recommended.
 - Return an empty list when no existing product is being left.
 
 For each product give every detail below as a value with its quotes. When no document records a detail, give value null and no quotes. Never fill a gap with a typical value.
