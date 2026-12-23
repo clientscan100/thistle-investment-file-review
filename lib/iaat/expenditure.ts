@@ -25,6 +25,7 @@ const ExpenditureSchema = z.object({
       covers: z.enum(['everything', 'essential_and_lifestyle', 'part', 'not_stated']),
       leaves_out: z.string().nullable(),
       household: z.boolean(),
+      approximate: z.boolean().optional().describe('True when the document gives the figure as "about", "around", "approximately", "roughly" or similar'),
       quote: QuoteSchema,
     }),
   ),
@@ -51,6 +52,7 @@ totals: every overall spending figure, from every document.
 - frequency: only what the document says. Use "not_stated" if it does not say.
 - covers: "everything" when it is said or shown to include discretionary spending. "essential_and_lifestyle" when it is said to leave discretionary spending out. "part" when it leaves something else out, such as debt repayments, or covers essential spending only; say what in leaves_out. "not_stated" when it is just called total expenditure.
 - household: true when the figure is for the client and their partner together.
+- approximate: true when the document gives the figure as "about", "around", "approximately", "roughly" or similar, such as an income target in an objective. Never round an exact figure yourself.
 - Leave out disposable income, single debts, figures read from a chart, and spending in a stress test or other "what if" case.
 
 items: every line of any list that sets out the client's spending item by item.
@@ -68,11 +70,16 @@ export function askExpenditure(ctx: AskContext, secondReader: boolean): Promise<
 /* ---------- Checking the figures ---------- */
 
 type Figure = { perYear: number; frequency: Frequency; evidence: Evidence; printed: string }
-type Total = Figure & Pick<RawExpenditure['totals'][number], 'covers' | 'leaves_out' | 'household'>
+type Total = Figure & Pick<RawExpenditure['totals'][number], 'covers' | 'leaves_out' | 'household'> & { approximate: boolean }
 type Item = Figure & { name: string; category: Category; labelled: boolean }
 type Checked = { totals: Total[]; items: Item[]; ignored: string[] }
 
 const MONEY = { kind: 'money' } as FieldDef
+
+const ROUNDING_TOLERANCE = 0.05
+
+/** The reader sometimes forgets to mark a rounded figure, so the words quoted for it are checked as well. */
+const statesRounded = (quote: string) => /\b(about|around|approx\.?|approximately|roughly|circa|c\.)\s*£/i.test(quote)
 const gbp = (n: number | string) => `£${Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 function check(raw: RawExpenditure, period: Period, documents: SourceDocument[]): Checked {
@@ -96,7 +103,19 @@ function check(raw: RawExpenditure, period: Period, documents: SourceDocument[])
     const f = figure(t, 'A total')
     if (!f) continue
     if (f.perYear === 0) ignored.push(`${formatSource(f.evidence)} shows ${gbp(0)}, which looks like an empty form, so it was ignored.`)
-    else totals.push({ ...f, covers: t.covers, leaves_out: t.leaves_out, household: t.household })
+    else totals.push({ ...f, covers: t.covers, leaves_out: t.leaves_out, household: t.household, approximate: Boolean(t.approximate) || statesRounded(f.evidence.quote) })
+  }
+  // A rounded figure is only a competing answer when no exact figure exists for the same kind of spending.
+  // The reader may label the rounded figure differently ("not stated" against "everything"), so a figure within 5% of an exact one is the same figure rounded.
+  const exact = totals.filter((t) => !t.approximate)
+  const exactCovers = new Set(exact.map((t) => t.covers))
+  const roundsAnExact = (t: Total) => exact.some((e) => Math.abs(e.perYear - t.perYear) <= e.perYear * ROUNDING_TOLERANCE)
+  for (let i = totals.length - 1; i >= 0; i -= 1) {
+    const t = totals[i]
+    if (t.approximate && (exactCovers.has(t.covers) || roundsAnExact(t))) {
+      ignored.push(`${formatSource(t.evidence)} gives about ${gbp(t.printed)} ${perText(t.frequency === 'annually' ? 'Annually' : 'Monthly').trim()}. It was left out because an exact figure is given elsewhere.`)
+      totals.splice(i, 1)
+    }
   }
   const items: Item[] = []
   for (const i of raw.items.filter((r) => r.period === period)) {
@@ -161,12 +180,15 @@ function categoryAnswer(field: FieldDef, category: Category, lists: Breakdown[],
 
 /* ---------- Stated totals ---------- */
 
+/** Converting a yearly figure to months leaves pennies, and a document may round it. Those are the same total. */
+const sameTotal = (field: FieldDef, a: string, b: string) => sameValue(field, a, b) || Math.abs(Number(a) - Number(b)) <= Math.max(1, Math.abs(Number(a)) * 0.001)
+
 /** Best source first. A figure backed by more documents comes before one the same document gives on its own. */
 function toCandidates(field: FieldDef, totals: Total[], basis: Basis, documents: SourceDocument[]) {
   const groups: { value: string; totals: Total[] }[] = []
   for (const t of totals) {
     const value = inBasis(t.perYear, basis)
-    const same = groups.find((g) => sameValue(field, g.value, value))
+    const same = groups.find((g) => sameTotal(field, g.value, value))
     if (same) same.totals.push(t)
     else groups.push({ value, totals: [t] })
   }
@@ -179,14 +201,14 @@ function toCandidates(field: FieldDef, totals: Total[], basis: Basis, documents:
 function totalAnswer(field: FieldDef, first: Total[], second: Total[], basis: Basis, documents: SourceDocument[], missing: string): Answer {
   const known = toCandidates(field, first, basis, documents)
   const checked = toCandidates(field, second, basis, documents)
-  const unseen = checked.filter((c) => !known.some((k) => sameValue(field, k.value, c.value)))
+  const unseen = checked.filter((c) => !known.some((k) => sameTotal(field, k.value, c.value)))
   const groups = toCandidates(field, [...known, ...unseen].flatMap((g) => g.totals), basis, documents)
   if (!groups.length) return blankAnswer('not_found', missing)
 
   const [best] = groups
   const warnings: string[] = []
   if (unseen.length) warnings.push(`Only a second check found ${unseen.map((c) => gbp(c.value)).join(', ')}.`)
-  if (!checked.some((c) => sameValue(field, c.value, best.value))) warnings.push('A second check did not find this figure.')
+  if (!checked.some((c) => sameTotal(field, c.value, best.value))) warnings.push('A second check did not find this figure.')
 
   const [main] = best.totals
   const converted = !sameValue(field, main.printed, best.value)
@@ -230,6 +252,11 @@ function resolvePeriod(period: Period, rawFirst: RawExpenditure, rawSecond: RawE
   const field = (name: string) => FIELD_BY_ID.get(id(name))!
   const first = check(rawFirst, period, documents)
   const second = check(rawSecond, period, documents)
+  // One reader may find only the rounded figure ("about £33,000 a year") while the other finds the exact one, so each is checked against both.
+  const exactAnywhere = [...first.totals, ...second.totals].filter((t) => !t.approximate)
+  const isRoundedCopy = (t: Total) => t.approximate && exactAnywhere.some((e) => Math.abs(e.perYear - t.perYear) <= e.perYear * ROUNDING_TOLERANCE)
+  first.totals = first.totals.filter((t) => !isRoundedCopy(t))
+  second.totals = second.totals.filter((t) => !isRoundedCopy(t))
 
   const lists = breakdowns(first.items.length ? first.items : second.items, documents, field('basic'))
   const totals = first.totals.length ? first.totals : second.totals

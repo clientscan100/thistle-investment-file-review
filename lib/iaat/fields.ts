@@ -87,7 +87,7 @@ function section(id: SectionId, sources: DocumentType[], importance: Importance,
 }
 
 const FIRM = section('firm', REPORT, 'supporting', [
-  { id: 'firm_name', row: 7, label: 'Firm / Network name', kind: 'name', guidance: 'The advice firm the adviser works for. Use its trading name as printed.' },
+  { id: 'firm_name', row: 7, label: 'Firm / Network name', kind: 'name', guidance: 'The advice firm the adviser works for. Use its full name as the Suitability Report gives it, including a legal ending such as Ltd, LLP or plc.' },
   { id: 'firm_frn', row: 8, label: 'FRN', kind: 'text', guidance: 'The advice firm\'s own FCA Firm Reference Number (6 or 7 digits). Not the number of a product provider, platform or network.' },
   { id: 'firm_ar', row: 9, label: 'AR (if different)', kind: 'name', guidance: 'Only when the firm is an Appointed Representative of another firm and says so: the name of the Appointed Representative.', importance: 'minor' },
   { id: 'firm_status', row: 10, label: 'Advice status', kind: 'list', options: ['Independent', 'Restricted'], guidance: 'Whether the firm says its advice is independent or restricted.' },
@@ -117,14 +117,20 @@ const person = (who: string) => ({
   tax: `${who} highest income tax band at the date of advice. 0% is Nil rate, 20% Basic rate, 40% Higher rate, 45% Additional rate. If the documents point to different bands, including a note about how income is taxed, return each one as a separate value.`,
   resident: `Whether ${who.toLowerCase()} is resident in the UK. Living at a UK address or paying UK tax supports Yes as inferred.`,
   health: `${who} state of health, matched to the list. Use Good only when a document says so or records no health problems.`,
-  healthNotes: `Any health conditions recorded for ${who.toLowerCase()}, in one or two sentences using the document's own facts. Return not_found if none are recorded.`,
-  dependents: `Anyone financially dependent on ${who.toLowerCase()}, in brief. If a document says there are none, write "None".`,
+  healthNotes: `Any health conditions recorded for ${who.toLowerCase()}, in one or two sentences using the document's own facts. Look in the health section, including a "Details" row, and in the report's description of the person. Return not_found only if none are recorded.`,
+  dependents: `Anyone financially dependent on ${who.toLowerCase()}, in brief. A child or other person who depends on both partners, such as a daughter listed under dependants as "daughter of both", counts for each of them, so give them for ${who.toLowerCase()} too. If a document says there are none, write "None".`,
   vulnerable: `Whether the firm records ${who.toLowerCase()} as vulnerable. Do not make your own assessment.`,
   vulnerableNotes: `What the documents record about ${who.toLowerCase()}'s vulnerability, in brief. Return not_found if nothing is recorded.`,
 })
 
+/** In joint advice the documents describe two people, and each question is about one of them. */
+const onePerson = (who: 'client' | 'partner') =>
+  who === 'client'
+    ? ' Answer for the client only, the first-named person when the advice is for two people. Do not return the partner\'s answer as another value.'
+    : ' Answer for the partner only, the second-named person. Do not return the client\'s answer as another value.'
+
 function personFields(id: 'client' | 'partner', who: string): FieldDef[] {
-  const g = person(who)
+  const g = Object.fromEntries(Object.entries(person(who)).map(([key, text]) => [key, text + onePerson(id)])) as ReturnType<typeof person>
   const p = (name: string) => `${id}_${name}`
   return section(id, FACTS, 'essential', [
     { id: p('surname'), row: 40, label: 'Surname', kind: 'name', guidance: g.surname },
@@ -155,7 +161,7 @@ const COST_RULE = 'As a percentage. Never include the adviser\'s charge. Never s
 const PRODUCTS = section('product', PRODUCT, 'essential', [
   { id: 'p_type', row: 179, label: 'Product type', kind: 'list', options: PRODUCT_TYPES, allowOffList: true, guidance: 'Match to the list. "P -" are pensions, "I -" are investments. A personal pension that allows self-investment or is described as a SIPP is P - SIPP. If nothing fits, use the document\'s own wording.' },
   { id: 'p_lump', row: 180, label: 'Investment amount - lump sum', kind: 'money', guidance: 'The one-off amount going into this product. If several transfers make up the amount, add them together, mark it inferred and quote each one.' },
-  { id: 'p_regular', row: 181, label: 'Investment amount - Regular contributions', kind: 'money', guidance: 'Regular contributions recommended into this product. Put the frequency in note. Use 0 only when a document says there are none.' },
+  { id: 'p_regular', row: 181, label: 'Investment amount - Regular contributions', kind: 'money', guidance: 'Regular contributions recommended into this product. Put the frequency in note. Use 0 when a document says there are none. Also use 0, marked inferred, when the product is funded only by a lump sum or transfers and the report recommends no regular payments into it.' },
   { id: 'p_owner', row: 182, label: 'Product owner', kind: 'list', options: OWNER, guidance: 'Who will own the product.' },
   { id: 'p_provider', row: 183, label: 'Provider name', kind: 'name', guidance: 'The company that provides the product.' },
   { id: 'p_workplace', row: 184, label: 'Is this the client\'s workplace scheme?', kind: 'list', options: YES_NO, guidance: 'Yes only if this recommended product is the client\'s current employer\'s scheme.' },
@@ -224,12 +230,12 @@ const EXPENDITURE = section('expenditure', SPENDING_SOURCES, 'supporting', [
 const RETIREMENT = section('retirement', SPENDING_SOURCES, 'supporting', spending('retirement'))
 
 const RISK = section('risk', ['risk_questionnaire', 'suitability_report'], 'supporting', [
-  { id: 'risk_attitude', row: 79, label: 'Firm\'s description of client\'s attitude to investment risk (tolerance)', kind: 'name', importance: 'essential', guidance: 'The risk level the firm gives the client, in the firm\'s own words, such as "Balanced" or "3 - Moderate". The Risk Profile Questionnaire comes first and the Suitability Report second. If they use different words, return each as its own value and say in note if one is only the old name for the other.' },
+  { id: 'risk_attitude', row: 79, label: 'Firm\'s description of client\'s attitude to investment risk (tolerance)', kind: 'name', importance: 'essential', guidance: 'The risk level the firm gives the client, in the firm\'s own words, such as "Balanced" or "3 - Moderate". The Risk Profile Questionnaire comes first and the Suitability Report second. If they use different words for the same person, return each as its own value and say in note if one is only the old name for the other. For advice to two people, answer for the first-named person only: the partner\'s risk level is not another value.' },
   { id: 'risk_tool', row: 80, label: 'Did the firm use a tool to help assess attitude to risk?', kind: 'list', options: YES_NO, judgement: true, guidance: 'Yes if the documents say a risk profiling tool or questionnaire was used. No only if they say none was.' },
   { id: 'risk_tool_name', row: 81, label: 'Name of tool (attitude to risk)', kind: 'name', guidance: 'The tool\'s name, such as Dynamic Planner or Finalytics. Return not_found if none is named.' },
   { id: 'capacity', row: 84, label: 'Firm\'s description of client\'s ability to take investment risk (capacity)', kind: 'text', importance: 'essential', sources: ['suitability_report'], guidance: 'What the Suitability Report says about the client\'s capacity for loss or ability to take investment risk, in one or two sentences using the report\'s own words. Return not_found if it does not assess capacity.' },
   { id: 'capacity_tool', row: 85, label: 'Did the firm use a tool to help assess capacity for risk?', kind: 'list', options: YES_NO, judgement: true, guidance: 'Yes if the documents say a tool was used to assess capacity for loss. No only if they say none was.' },
-  { id: 'capacity_tool_name', row: 86, label: 'Name of tool (capacity for risk)', kind: 'name', guidance: 'The tool\'s name. Return not_found if none is named.' },
+  { id: 'capacity_tool_name', row: 86, label: 'Name of tool (capacity for risk)', kind: 'name', guidance: 'The tool\'s name, with the name of its capacity module if the document gives one, such as "RiskMap Profiler Capacity for Loss module". Return not_found if none is named.' },
 ])
 
 const KNOWLEDGE = section('knowledge', ['suitability_report', 'fact_find'], 'supporting', [
@@ -271,14 +277,14 @@ function financeFields(who: 'client' | 'partner'): FieldDef[] {
     money('secured_pension', 130, 'Other secured gross pension income (p.a)', `Gross yearly income ${owner} will get in retirement from secured sources, such as a final salary pension, excluding the state pension and the pension being advised on.`),
     money('asset_income', 134, 'Gross income from non-pension assets (p.a)', `Gross yearly income ${owner} gets from investments and property that are not pensions.`),
     money('benefits', 135, 'Gross income from state benefits (p.a)', `Gross yearly state benefits ${owner} receives.`),
-    assets('dc_pensions', 139, 'Money purchase pensions (TV)', `Total transfer value of the money purchase pensions of ${owner}, including the ones being advised on.`),
+    assets('dc_pensions', 139, 'Money purchase pensions (TV)', `Total value of ALL the money purchase (defined contribution) pensions of ${owner}: the ones being advised on AND the ones staying where they are, such as a current workplace scheme. Exclude final salary or defined benefit pensions. If a document states a total for these pensions, use it. Otherwise add every plan up, using its transfer value where one is given and its fund value where not, mark the answer inferred, and quote every plan. Never use only the transfers being recommended. A pensions table in the Fact Find lists the plans with their values: if plans are listed there, add them up rather than returning not_found. Return not_found only when no plan has a value in any document.`),
     assets('investments', 140, 'Investments (FV)', `Total fund value of the investments of ${owner}, outside pensions and cash.`),
     assets('cash', 141, 'Cash assets', `Total cash and savings of ${owner}.`),
     assets('property', 142, 'Property (ex main residence)', `Total value of property of ${owner} other than the home they live in.`),
     assets('other_assets', 143, 'Other assets', `Any other assets of ${owner}, such as business interests, not counted above.`),
     ...(client
       ? [
-          note('assets_comments', 144, 'Additional comments (assets)', 'Anything about the client\'s assets that the figures cannot show. One or two sentences. Return not_found if none.'),
+          note('assets_comments', 144, 'Additional comments (assets)', 'Anything about the client\'s assets that the figures cannot show, including the main residence (its value and who owns it) because the property figure leaves it out, and any change in a figure between documents. Two or three sentences. If any document gives a value for the main residence, always include it. Return not_found only if there is nothing to say.'),
           { id: 'fin_mortgage', row: 147, label: 'Outstanding mortgage', kind: 'money', importance: 'essential', guidance: 'The mortgage balance still owed, in pounds. Use 0 only when a document says there is no mortgage. Not a monthly payment.' } as Spec,
           { id: 'fin_mortgage_end', row: 148, label: 'Date of final payment (client age)', kind: 'date', guidance: 'The date the mortgage is due to be paid off, only when a document gives an exact day, month and year. "In 2041" is not a date.' } as Spec,
           { id: 'fin_secured_debt', row: 149, label: 'Other secured debt', kind: 'money', importance: 'essential', guidance: 'The balance of any other debt secured on an asset, such as a second mortgage. Use 0 only when a document says there is none. Not a monthly payment.' } as Spec,
@@ -287,7 +293,8 @@ function financeFields(who: 'client' | 'partner'): FieldDef[] {
         ]
       : []),
   ]
-  return section(client ? 'finances' : 'partner_finances', FINANCE_SOURCES, 'supporting', specs)
+  const scoped = specs.map((s) => ({ ...s, guidance: s.guidance + onePerson(who) }))
+  return section(client ? 'finances' : 'partner_finances', FINANCE_SOURCES, 'supporting', scoped)
 }
 
 const FINANCES = financeFields('client')
