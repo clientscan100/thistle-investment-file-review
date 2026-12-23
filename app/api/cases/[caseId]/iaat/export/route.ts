@@ -14,10 +14,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ caseId:
   const membership = await getMembership()
   if (!user || !membership) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
 
-  const [{ data: kase }, extraction, reviews] = await Promise.all([
+  const [{ data: kase }, extraction, reviews, { data: profile }] = await Promise.all([
     supabase.from('cases').select('case_ref, projects(project_ref)').eq('id', caseId).maybeSingle(),
     loadExtraction(supabase, caseId),
     loadReviews(supabase, caseId),
+    supabase.from('profiles').select('full_name, email').eq('id', user.id).maybeSingle(),
   ])
   if (!kase) return NextResponse.json({ error: 'Case not found.' }, { status: 404 })
   if (!extraction?.result) return NextResponse.json({ error: 'The sheet has not been filled in yet.' }, { status: 409 })
@@ -29,6 +30,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ caseId:
     caseRef: kase.case_ref,
     projectRef: project?.project_ref ?? null,
     filledAt: formatDateTime(extraction.finishedAt),
+    reviewer: profile?.full_name || profile?.email || user.email || null,
+    reviewedOn: new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London' }).format(new Date()),
   })
   const name = `IAAT extraction - ${kase.case_ref}.xlsx`
   return new NextResponse(new Uint8Array(file), {
