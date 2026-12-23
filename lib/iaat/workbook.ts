@@ -312,6 +312,9 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
   sheet.text(REVIEW_DATE_CELL, reviewedOn)
 
   const comments = new Map<string, string[]>()
+  const commentHeadings = new Map<string, string>()
+  // Text already written to a cell that comments are added to, such as the objectives' additional comments.
+  const writtenText = new Map<string, string>()
   // An objective shares its page reference with its amount and date.
   const caseSources = new Map<string, Set<string>>()
   for (const item of caseItems) {
@@ -331,9 +334,11 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
       if (item.value !== null) {
         const line = `${field.commentLabel}: ${displayValue(field, item.value)}${field.period ? perText(basis) : ''}${source ? ` (${source})` : ''}`
         comments.set(cell.value, [...(comments.get(cell.value) ?? []), line])
+        if (field.commentHeading) commentHeadings.set(cell.value, field.commentHeading)
       }
     } else {
       writeValue(sheet, cell.value, item)
+      if (item.value !== null && field.kind === 'text') writtenText.set(cell.value, item.value)
       if (item.value !== null && LONG_TEXT_ROWS[field.row] && field.kind === 'text') sheet.fitRow(field.row, item.value, LONG_TEXT_ROWS[field.row])
       if (source && cell.source) caseSources.set(cell.source, new Set([...(caseSources.get(cell.source) ?? []), ...source.split('; ')]))
     }
@@ -342,7 +347,10 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
   }
   for (const [ref, sources] of caseSources) sheet.text(ref, [...sources].join('; '))
   for (const [cell, lines] of comments) {
-    const text = lines.join('\n')
+    const heading = commentHeadings.get(cell)
+    const body = (heading ? [heading, ...lines] : lines).join('\n')
+    const existing = writtenText.get(cell)
+    const text = existing ? `${existing}\n\n${body}` : body
     sheet.text(cell, text)
     sheet.fitRow(Number(cell.replace(/\D/g, '')), text, EXPENDITURE_COMMENTS.charactersPerLine)
   }
