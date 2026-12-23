@@ -9,6 +9,30 @@ import { ageOn, displayValue, isOffList, normaliseValue, quoteStates, sameValue 
 /** Notes are written in the reader's own words, so two versions of the same fact are not a conflict. */
 const isComparable = (field: FieldDef) => field.kind !== 'text'
 
+const DATE_FIELD = { kind: 'date', guidance: '' } as FieldDef
+
+/** These two answers are lists of dates on purpose, so their dates are never "as at" dates. */
+const OWN_DATE_RULES = new Set(['kyc_date', 'meeting_note_date'])
+
+const slashDate = (iso: string) => iso.split('-').reverse().join('/')
+
+/**
+ * Different values given for different dates are not a disagreement. The Fact Find value stays (or the preferred one
+ * when no Fact Find gives it) and the others, with their dates, go in the comments.
+ */
+function keepFactFindValue(field: FieldDef, candidates: Candidate[], documents: SourceDocument[]): { candidates: Candidate[]; otherDates: string[] } {
+  const same = { candidates, otherDates: [] }
+  if (!isComparable(field) || OWN_DATE_RULES.has(field.id) || candidates.length < 2) return same
+  const dates = candidates.map((c) => c.asAt)
+  if (dates.some((d) => !d) || new Set(dates).size !== dates.length) return same
+  const factFinds = new Set(documents.filter((d) => d.type === 'fact_find').map((d) => d.id))
+  const keep = candidates.find((c) => c.evidence.some((e) => factFinds.has(e.documentId))) ?? candidates[0]
+  const otherDates = candidates
+    .filter((c) => c !== keep)
+    .map((c) => `${displayValue(field, c.value)} as at ${slashDate(c.asAt!)} (${[...new Set(c.evidence.map(formatSource))].join('; ')})`)
+  return { candidates: [keep], otherDates }
+}
+
 export const blankAnswer = (status: Answer['status'], reason: string | null = null): Answer => ({ status, value: null, reason, candidates: [], warnings: [] })
 
 type Checked = { candidates: Candidate[]; rejected: string[] }
@@ -27,7 +51,7 @@ function checkValues(field: FieldDef, raw: RawAnswer | undefined, documents: Sou
     }
     const same = candidates.find((c) => isComparable(field) && sameValue(field, c.value, value))
     if (same) same.evidence.push(...evidence)
-    else candidates.push({ value, evidence, note: v.note })
+    else candidates.push({ value, evidence, note: v.note, asAt: v.as_at ? normaliseValue(DATE_FIELD, v.as_at) : null })
   }
   return { candidates, rejected }
 }
@@ -103,6 +127,8 @@ export function resolveAnswer(
     return { ...blankAnswer(unreadable ? 'unreadable' : 'not_found', first?.reason ?? null), warnings }
   }
 
+  const dated = keepFactFindValue(field, candidates, documents)
+  candidates = dated.candidates
   const best = candidates[0]
   if (isOffList(field, best.value)) warnings.push('This wording is not on the sheet\'s list. Excel will accept it, with a prompt.')
 
@@ -116,7 +142,7 @@ export function resolveAnswer(
     status = 'worked_out'
     reason ??= 'The quoted words support this answer but do not state it.'
   }
-  return { status, value: best.value, reason, candidates, warnings }
+  return { status, value: best.value, reason, candidates, warnings, ...(dated.otherDates.length ? { otherDates: dated.otherDates } : {}) }
 }
 
 /* ---------- Rules agreed on 22 December 2026 ---------- */

@@ -5,9 +5,9 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import type { ActionResult } from '@/app/actions/firm'
 import { getMembership, getRequestUser } from '@/lib/auth/session'
-import { fieldForKey, MAX_PRODUCTS, PRODUCT_FIELDS, productKey } from '@/lib/iaat/fields'
+import { fieldForKey, MAX_EXISTING, MAX_PRODUCTS, PRODUCT_FIELDS, productKey } from '@/lib/iaat/fields'
 import { loadExtraction, loadReviews } from '@/lib/iaat/load'
-import { buildSheet, productReviewKey, type Decision } from '@/lib/iaat/types'
+import { buildSheet, existingReviewKey, productReviewKey, type Decision } from '@/lib/iaat/types'
 import { normaliseValue } from '@/lib/iaat/values'
 
 const uuid = z.string().uuid()
@@ -113,6 +113,20 @@ export async function removeProduct(caseId: string, productId: string): Promise<
     return c.remove([key, ...PRODUCT_FIELDS.map((f) => productKey(f.id, productId))])
   }
   return c.save(key, 'removed', null, null)
+}
+
+/** Takes one existing product (a slot in the sheet's existing-products table) out of the sheet. It can be put back. */
+export async function removeExistingProduct(caseId: string, slot: number): Promise<ActionResult> {
+  if (!Number.isInteger(slot) || slot < 1 || slot > MAX_EXISTING) return { ok: false, error: 'Product not found.' }
+  const c = await open(caseId)
+  if (c.error !== undefined) return { ok: false, error: c.error }
+  return c.save(existingReviewKey(slot), 'removed', null, null)
+}
+
+export async function restoreExistingProduct(caseId: string, slot: number): Promise<ActionResult> {
+  if (!Number.isInteger(slot) || slot < 1 || slot > MAX_EXISTING) return { ok: false, error: 'Product not found.' }
+  const c = await open(caseId)
+  return c.error !== undefined ? { ok: false, error: c.error } : c.remove([existingReviewKey(slot)])
 }
 
 export async function restoreProduct(caseId: string, productId: string): Promise<ActionResult> {

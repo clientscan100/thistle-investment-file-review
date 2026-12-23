@@ -99,7 +99,7 @@ export async function fillSheet(
 
   const firstRaw = new Map<string, RawAnswer>()
   const secondRaw = new Map<string, RawAnswer>()
-  const isPartnerField = (f: FieldDef) => f.section === 'partner' || f.section === 'partner_finances'
+  const isPartnerField = (f: FieldDef) => f.section === 'partner' || f.section === 'partner_finances' || f.about === 'partner'
   const caseFields = CASE_FIELDS.filter((f) => !isPartnerField(f) && !f.reader)
   const objectives: RawObjectives[] = []
   const expenditure: RawExpenditure[] = []

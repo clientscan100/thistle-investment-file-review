@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react'
 import { Plus, RotateCcw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { ActionResult } from '@/app/actions/firm'
-import { addProduct, removeProduct, restoreProduct } from '@/app/actions/iaat'
+import { addProduct, removeExistingProduct, removeProduct, restoreExistingProduct, restoreProduct } from '@/app/actions/iaat'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -29,6 +29,33 @@ export function RemoveProductButton({ caseId, productId, name }: { caseId: strin
       <X aria-hidden="true" />
       Remove<span className="sr-only"> {name}</span>
     </Button>
+  )
+}
+
+export function ExistingProductControls({ caseId, slots, removedSlots }: { caseId: string; slots: { slot: number; name: string }[]; removedSlots: number[] }) {
+  const { pending, run } = useAction()
+  if (!slots.length && !removedSlots.length) return null
+  return (
+    <ul className="flex flex-col gap-2 text-sm">
+      {slots.map(({ slot, name }) => (
+        <li key={slot} className="flex flex-wrap items-center justify-between gap-2">
+          <span>Existing product {slot}: {name}</span>
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => removeExistingProduct(caseId, slot))}>
+            <X aria-hidden="true" />
+            Remove<span className="sr-only"> existing product {slot}: {name}</span>
+          </Button>
+        </li>
+      ))}
+      {removedSlots.map((slot) => (
+        <li key={`removed-${slot}`} className="flex flex-wrap items-center gap-2 text-muted-foreground">
+          Existing product {slot} was removed.
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => restoreExistingProduct(caseId, slot))}>
+            <RotateCcw aria-hidden="true" />
+            Put back<span className="sr-only"> existing product {slot}</span>
+          </Button>
+        </li>
+      ))}
+    </ul>
   )
 }
 

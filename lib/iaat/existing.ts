@@ -3,7 +3,7 @@ import 'server-only'
 import { z } from 'zod'
 import { squash } from '@/lib/documents/verify'
 import { ask, QuoteSchema, SECOND_READER, type AskContext, type RawAnswer } from '@/lib/iaat/ask'
-import { existingId, FIELD_BY_ID, MAX_EXISTING, type FieldDef } from '@/lib/iaat/fields'
+import { EXISTING_COUNT_ID, existingId, FIELD_BY_ID, MAX_EXISTING, type FieldDef } from '@/lib/iaat/fields'
 import { blankAnswer, resolveAnswer } from '@/lib/iaat/resolve'
 import type { SourceDocument } from '@/lib/iaat/sources'
 import type { Answer } from '@/lib/iaat/types'
@@ -94,6 +94,12 @@ function resolveProduct(slot: number, first: RawProduct | undefined, second: Raw
   return { answers, name: (first ?? second)!.name, secondMissing: Boolean(first) && !second }
 }
 
+const SAVINGS_WORDING = /premium bonds?|\bns\s*&\s*i\b|national savings|savings (?:account|bond|certificate)|cash isa|deposit account|building society|\bcash (?:savings|deposit)|fixed[- ]rate bond|\bbank account\b/i
+
+/** A savings or NS&I holding is not an investment product, so counting it as switched out needs a second look. */
+const isSavingsProduct = (r: Resolved) =>
+  SAVINGS_WORDING.test([r.name, r.answers.get('type')!.value, r.answers.get('provider')!.value].filter(Boolean).join(' '))
+
 const hasProduct = (r: Resolved) => r.answers.get('provider')!.value !== null || r.answers.get('type')!.value !== null
 
 export function resolveExisting(first: RawExisting, second: RawExisting, documents: SourceDocument[], answers: Record<string, Answer>): number {
@@ -124,6 +130,19 @@ export function resolveExisting(first: RawExisting, second: RawExisting, documen
       answers[id] = answer
     }
   }
+
+  const savings = shown.filter(isSavingsProduct)
+  for (const product of savings) {
+    const provider = answers[existingId(shown.indexOf(product) + 1, 'provider')]
+    provider.warnings.push(`${product.name} looks like a savings or NS&I product, not an investment product. Check it should count as switched out.`)
+  }
+  answers[EXISTING_COUNT_ID] = resolved.length
+    ? {
+        ...blankAnswer('found', `Counted from the ${resolved.length} existing ${resolved.length === 1 ? 'product' : 'products'} listed below.`),
+        value: String(resolved.length),
+        warnings: savings.length ? [`Includes ${savings.map((p) => p.name).join(', ')}, which looks like a savings or NS&I product. Check the count.`] : [],
+      }
+    : blankAnswer('not_needed', 'No existing product was found.')
 
   const extra = resolved.slice(MAX_EXISTING)
   if (extra.length) {
