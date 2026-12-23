@@ -36,7 +36,7 @@ export default async function AccountPage() {
                   <>
                     <PrivacyBanner />
                     <SessionCard email={email} />
-                    <ChangePasswordForm hasPassword={providers.includes('email')} />
+                    <ChangePasswordForm hasPassword={providers.includes('email')} email={email} name={profile?.full_name} />
                   </>
                 ),
               },

@@ -1,52 +1,40 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
-import { createClient } from '@/lib/supabase/client'
-
-function friendlyError(code: string | undefined, status: number | undefined) {
-  if (code === 'weak_password') return 'That password is too weak. Use at least 8 characters with a mix of letters and numbers.'
-  if (status === 429 || code === 'over_email_send_rate_limit') return 'Too many attempts. Please wait a few minutes and try again.'
-  if (code === 'email_address_invalid') return 'Please use a valid email address.'
-  return "We couldn't create your account. Please try again."
-}
+import { PasswordRules } from '@/components/auth/password-rules'
+import { signUpWithPassword } from '@/app/actions/auth'
+import { PASSWORD_MAX_BYTES, passwordProblem } from '@/lib/auth/password-policy'
 
 export function SignUpForm({ next }: { next: string }) {
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [pending, startTransition] = useTransition()
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    const email = String(form.get('email') ?? '').trim()
-    const password = String(form.get('password') ?? '')
-    if (password.length < 8) {
-      setError('Use at least 8 characters for your password.')
+    const trimmedEmail = email.trim()
+    const problem = passwordProblem(password, { email: trimmedEmail, name: fullName })
+    if (problem) {
+      setError(problem)
       return
     }
-    setLoading(true)
     setError(null)
-    const supabase = createClient()
-    const base = process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ?? `${window.location.origin}/auth/callback`
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${base}${base.includes('?') ? '&' : '?'}next=${encodeURIComponent(next)}`,
-        data: { full_name: String(form.get('full_name') ?? '').trim() },
-      },
+    startTransition(async () => {
+      const result = await signUpWithPassword({ fullName, email: trimmedEmail, password, next })
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      setSentTo(trimmedEmail)
     })
-    setLoading(false)
-    if (error) {
-      setError(friendlyError(error.code, error.status))
-      return
-    }
-    setSentTo(email)
   }
 
   if (sentTo) {
@@ -68,18 +56,31 @@ export function SignUpForm({ next }: { next: string }) {
       ) : null}
       <div className="flex flex-col gap-2">
         <Label htmlFor="full_name">Full name</Label>
-        <Input id="full_name" name="full_name" autoComplete="name" required maxLength={200} />
+        <Input id="full_name" name="full_name" autoComplete="name" required maxLength={200} value={fullName} onChange={(e) => setFullName(e.target.value)} />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="email">Work email</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
+        <Input id="email" name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="password">Password</Label>
-        <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} />
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          required
+          maxLength={PASSWORD_MAX_BYTES}
+          aria-describedby="password-rules"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <div id="password-rules">
+          <PasswordRules password={password} context={{ email, name: fullName }} />
+        </div>
       </div>
-      <Button type="submit" disabled={loading} className="w-full">
-        {loading ? <Spinner /> : null}
+      <Button type="submit" disabled={pending} className="w-full">
+        {pending ? <Spinner /> : null}
         Create account
       </Button>
     </form>

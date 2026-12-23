@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { z } from 'zod'
 import { writeAudit } from '@/lib/audit'
+import { passwordProblem } from '@/lib/auth/password-policy'
 import { getMembership, getRequestUser, isManager } from '@/lib/auth/session'
 import { createServiceClient } from '@/lib/supabase/server'
 
@@ -342,10 +343,13 @@ export async function signOutEverywhere() {
 }
 
 export async function changePassword(input: { password: string }): Promise<ActionResult> {
-  const parsed = z.object({ password: z.string().min(8).max(72) }).safeParse(input)
-  if (!parsed.success) return { ok: false, error: 'Use a password between 8 and 72 characters.' }
+  const parsed = z.object({ password: z.string().max(1000) }).safeParse(input)
+  if (!parsed.success) return { ok: false, error: 'Please enter a new password.' }
   const { supabase, user } = await getRequestUser()
   if (!user) return { ok: false, error: 'Please sign in again.' }
+
+  const problem = passwordProblem(parsed.data.password, { email: user.email, name: user.user_metadata?.full_name })
+  if (problem) return { ok: false, error: problem }
 
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password })
   if (error) {
