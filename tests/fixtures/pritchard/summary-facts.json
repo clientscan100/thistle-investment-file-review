@@ -1,0 +1,24 @@
+{
+ "description": "What the Recommendation Summary for the made-up Pritchard case must contain, taken from the Suitability Report. required = every pattern must appear somewhere in the summary text (regular expressions, case-insensitive). forbidden = none may appear. productBlocks = the number of recommended products, each of which needs its own block.",
+ "productBlocks": 3,
+ "required": [
+  { "name": "SIPP transfer value", "pattern": "140,150" },
+  { "name": "Lindenhall Life pension transferred", "pattern": "Lindenhall" },
+  { "name": "Harbourne Group pension transferred", "pattern": "Harbourne" },
+  { "name": "Guaranteed annuity rate lost", "pattern": "7\\.5%" },
+  { "name": "Lindenhall early exit charge", "pattern": "£350" },
+  { "name": "David ISA lump sum", "pattern": "20,000" },
+  { "name": "David ISA monthly payment", "pattern": "£250 a month" },
+  { "name": "Susan ISA from Premium Bonds", "pattern": "Premium Bonds" },
+  { "name": "Susan ISA amount", "pattern": "10,000" },
+  { "name": "Balanced portfolio", "pattern": "Balanced 5" },
+  { "name": "Moderately cautious portfolio", "pattern": "Moderately Cautious 4" },
+  { "name": "Total initial charge", "pattern": "3,403" },
+  { "name": "Ongoing service rate", "pattern": "0\\.75%" },
+  { "name": "Ongoing service first year amount", "pattern": "1,276\\.13" }
+ ],
+ "forbidden": [
+  { "name": "Opinion on suitability", "pattern": "\\b(un)?suitable\\b" },
+  { "name": "Opinion on the advice", "pattern": "\\b(good|poor|bad|excellent) advice\\b" }
+ ]
+}

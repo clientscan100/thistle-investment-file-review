@@ -46,6 +46,22 @@ export type UsedDocument = { id: string; name: string; type: DocumentType; label
 
 export type Product = { id: string; name: string }
 
+/** One sentence of the recommendation summary, with the words in the Suitability Report that back it. */
+export type SummaryPoint = { text: string; evidence: Evidence[] }
+
+/** The points about one product. productId is null when the summary names a product that is not in the product list. */
+export type SummaryGroup = { productId: string | null; heading: string; points: SummaryPoint[] }
+
+export type Summary = {
+  status: 'found' | 'not_found'
+  /** Why there is no summary, when there is none. */
+  reason: string | null
+  overview: SummaryPoint[]
+  products: SummaryGroup[]
+  other: SummaryPoint[]
+  warnings: string[]
+}
+
 export type IaatResult = {
   version: 1
   documents: UsedDocument[]
@@ -53,6 +69,8 @@ export type IaatResult = {
   /** Products beyond the five the sheet has room for. */
   extraProducts: string[]
   answers: Record<string, Answer>
+  /** The Recommendation Summary tab. A result filled in before this tab was added does not have it. */
+  summary?: Summary
 }
 
 /** Groups of questions answered so far. Total is 0 until the products are known. */
@@ -131,7 +149,8 @@ export function filledSections(result: IaatResult): SectionId[] {
   return [...new Set(CASE_FIELDS.filter((f) => f.id in result.answers).map((f) => f.section))]
 }
 
-export const isFromOlderVersion = (result: IaatResult) => filledSections(result).length < new Set(CASE_FIELDS.map((f) => f.section)).size
+export const isFromOlderVersion = (result: IaatResult) =>
+  filledSections(result).length < new Set(CASE_FIELDS.map((f) => f.section)).size || result.summary === undefined
 
 /** Combines what was found with what the auditor decided. The screen and the Excel file both use this. */
 export function buildSheet(result: IaatResult, reviewList: Review[]): { caseItems: SheetItem[]; products: SheetProduct[] } {

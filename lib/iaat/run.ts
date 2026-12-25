@@ -10,7 +10,8 @@ import { askExpenditure, resolveExpenditure, type RawExpenditure } from '@/lib/i
 import { askObjectives, resolveObjectives, type RawObjectives } from '@/lib/iaat/objectives'
 import { applyInsistentRule, applyKycRule, applyMeetingNoteRule, applyRiskToolRule, crossCheck, markNotNeeded, partnerNotNeeded, resolveAnswer } from '@/lib/iaat/resolve'
 import { documentsForPrompt, locateQuote, prepareDocuments, type StoredDocument } from '@/lib/iaat/sources'
-import type { Answer, IaatResult, Product, SheetProgress } from '@/lib/iaat/types'
+import { askSummary, noSummary, resolveSummary, type RawSummary } from '@/lib/iaat/summary'
+import type { Answer, IaatResult, Product, SheetProgress, Summary } from '@/lib/iaat/types'
 
 /** About 200,000 tokens, which leaves room for the questions and answers. */
 const MAX_CHARACTERS = 700_000
@@ -104,8 +105,24 @@ export async function fillSheet(
   const objectives: RawObjectives[] = []
   const expenditure: RawExpenditure[] = []
   const existing: RawExisting[] = []
+  const hasReport = documents.some((d) => d.type === 'suitability_report')
+  let summaryRaw: RawSummary | null = null
+  let summaryFailed = false
   await runAll([
     // The longest answers go first so they do not hold up the end of the run.
+    ...(hasReport
+      ? [
+          async () => {
+            try {
+              summaryRaw = await askSummary(ctx, shown.map((p) => p.name))
+            } catch (error) {
+              // The summary is one tab of the sheet, so a failure here should not throw away every other answer.
+              if (options.signal.aborted || error instanceof UserFacingError) throw error
+              summaryFailed = true
+            }
+          },
+        ]
+      : []),
     ...[0, 1].flatMap((reader) => [
       async () => void (expenditure[reader] = await askExpenditure(ctx, reader === 1)),
       async () => void (objectives[reader] = await askObjectives(ctx, reader === 1)),
@@ -147,11 +164,17 @@ export async function fillSheet(
   markNotNeeded(answers, productIds)
   crossCheck(answers, productIds, new Date().toISOString().slice(0, 10))
 
+  let summary: Summary
+  if (!hasReport) summary = noSummary('There is no Suitability Report in this case, so no summary was written.')
+  else if (summaryFailed || !summaryRaw) summary = noSummary('The summary could not be written. Fill the sheet in again to try again.')
+  else summary = resolveSummary(summaryRaw, documents, shown)
+
   return {
     version: 1,
     documents: documents.map(({ id, name, type, label, readAt }) => ({ id, name, type, label, readAt })),
     products: shown,
     extraProducts: products.slice(MAX_PRODUCTS).map((p) => p.name),
     answers,
+    summary,
   }
 }

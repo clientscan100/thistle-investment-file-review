@@ -4,8 +4,10 @@ import { useMemo, useRef, useState } from 'react'
 import { AnswerRow } from '@/components/iaat/answer-row'
 import { AddProductButton, ExistingProductControls, RemovedProducts, RemoveProductButton } from '@/components/iaat/product-controls'
 import { SourcePanel } from '@/components/iaat/source-panel'
+import { SummaryCard } from '@/components/iaat/summary-card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { existingId, existingSlotOf, MAX_PRODUCTS, SECTION_TITLE, type SectionId } from '@/lib/iaat/fields'
+import { buildSummary } from '@/lib/iaat/summary-sheet'
 import { basisOf, buildSheet, productReviewKey, removedExistingSlots, type Evidence, type IaatResult, type Review, type SheetItem } from '@/lib/iaat/types'
 import { displayValue } from '@/lib/iaat/values'
 import { cn } from '@/lib/utils'
@@ -48,11 +50,13 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
     return { groups: all, products: sheet.products, basis }
   }, [result, reviews])
 
+  const summaryState = useMemo(() => buildSummary(result, reviews), [result, reviews])
+  const summaryFound = summaryState.summary?.status === 'found'
   const items = groups.flatMap((g) => g.items)
   const counts: Record<Filter, number> = {
-    decide: items.filter((i) => i.needsDecision).length,
-    unchecked: items.filter(isUnchecked).length,
-    all: items.length,
+    decide: items.filter((i) => i.needsDecision).length + (summaryState.needsDecision ? 1 : 0),
+    unchecked: items.filter(isUnchecked).length + (summaryFound && !summaryState.review ? 1 : 0),
+    all: items.length + (summaryState.summary ? 1 : 0),
   }
   const [filter, setFilter] = useState<Filter>(counts.decide ? 'decide' : 'all')
   const shows = (i: SheetItem) => (filter === 'decide' ? i.needsDecision : filter === 'unchecked' ? isUnchecked(i) : true)
@@ -70,7 +74,9 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
 
   const adviceDate = items.find((i) => i.key === 'advice_date')?.value ?? null
   const removed = result.products.filter((p) => reviews.some((r) => r.key === productReviewKey(p.id) && r.decision === 'removed'))
-  const hasRows = visible.some((g) => g.items.length)
+  const showSummary =
+    filter === 'decide' ? summaryState.needsDecision : filter === 'unchecked' ? summaryFound && !summaryState.review : true
+  const hasRows = visible.some((g) => g.items.length) || showSummary
   const removedSlots = removedExistingSlots(reviews)
   const existingSlots = useMemo(() => {
     const names = new Map<number, string>()
@@ -143,6 +149,16 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
               </section>
             ) : null,
           )}
+          {showSummary ? (
+            <SummaryCard
+              caseId={caseId}
+              state={summaryState}
+              selected={selected}
+              fileNames={fileNames}
+              onShowSource={showSource}
+              onDecided={() => list.current?.focus({ preventScroll: true })}
+            />
+          ) : null}
           <section aria-label="Recommended products" className="flex flex-col items-start gap-3">
             {products.length === 0 ? <p className="text-sm text-muted-foreground">No recommended product was found in these documents.</p> : null}
             {result.extraProducts.length ? (

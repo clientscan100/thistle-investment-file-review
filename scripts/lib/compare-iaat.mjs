@@ -63,6 +63,23 @@ export function compare(answers, expectedFields, baselineMatched = []) {
   return { rows, totals, regressions, lost }
 }
 
+// Checks the Recommendation Summary against tests/fixtures/pritchard/summary-facts.json.
+// Returns the list of problems; an empty list means it passed.
+export function checkSummary(summary, facts) {
+  if (!summary) return ['The result has no summary (filled in before the summary tab was added?).']
+  if (summary.status !== 'found') return [`The summary was not written: ${summary.reason ?? 'no reason given'}`]
+  const problems = []
+  const points = [...summary.overview, ...summary.products.flatMap((g) => g.points), ...summary.other]
+  const text = [...points.map((p) => p.text), ...summary.products.map((g) => g.heading)].join('\n')
+  for (const p of points) if (!p.evidence?.length) problems.push(`No source for: ${p.text.slice(0, 80)}`)
+  for (const f of facts.required) if (!new RegExp(f.pattern, 'i').test(text)) problems.push(`Missing: ${f.name}`)
+  for (const f of facts.forbidden) if (new RegExp(f.pattern, 'i').test(text)) problems.push(`Should not appear: ${f.name}`)
+  if (summary.products.length !== facts.productBlocks) problems.push(`Expected ${facts.productBlocks} product blocks, got ${summary.products.length}`)
+  for (const g of summary.products) if (!g.productId) problems.push(`Block not matched to a product: ${g.heading}`)
+  for (const w of summary.warnings ?? []) problems.push(`Warning from the run: ${w}`)
+  return problems
+}
+
 export function print({ rows, totals, regressions, lost }) {
   const label = { [MATCH]: 'match', [MISMATCH]: 'MISMATCH', [NOT_FOUND]: 'not found' }
   for (const r of rows) {
