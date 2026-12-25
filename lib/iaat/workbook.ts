@@ -19,6 +19,7 @@ import {
   type Review,
   type SheetItem,
 } from '@/lib/iaat/types'
+import { buildSummary, summarySource, type SheetSummary } from '@/lib/iaat/summary-sheet'
 import { displayValue } from '@/lib/iaat/values'
 
 /**
@@ -28,6 +29,9 @@ import { displayValue } from '@/lib/iaat/values'
 
 const TEMPLATE = path.join(process.cwd(), 'lib/iaat/template.xlsx')
 const CORE_SHEET = 'xl/worksheets/sheet1.xml'
+/** The "Recommendation Summary" tab. Its first row is Thistle's heading; the rows below it hold the summary. */
+const SUMMARY_SHEET = 'xl/worksheets/sheet2.xml'
+const SUMMARY_CHARACTERS_PER_LINE = 70
 /** The template's "Template Changes" tab is only for approving the template, so its place is used for the audit trail. */
 const AUDIT_SHEET = 'xl/worksheets/sheet5.xml'
 const COMMENTS = 'xl/comments1.xml'
@@ -239,16 +243,21 @@ const AUDIT_COLUMNS: { title: string; width: number }[] = [
 
 const columnLetter = (i: number) => String.fromCharCode(65 + i)
 
+function decidedBy(review: Review | null): string {
+  if (!review) return 'Not checked'
+  const decidedAt = new Date(review.reviewedAt).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'short', timeStyle: 'short' })
+  return `${review.reviewer ?? 'Former user'}, ${decidedAt}${review.decision === 'accepted' ? ' (accepted)' : ' (changed)'}`
+}
+
 function auditRow(section: string, item: SheetItem): string[] {
   const { answer, review, field } = item
   const best = answer?.candidates[0]
   const show = (v: string | null) => displayValue(field, v)
-  const decidedAt = review ? new Date(review.reviewedAt).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'short', timeStyle: 'short' }) : ''
   return [
     section,
     field.label,
     show(item.value),
-    review ? `${review.reviewer ?? 'Former user'}, ${decidedAt}${review.decision === 'accepted' ? ' (accepted)' : ' (changed)'}` : 'Not checked',
+    decidedBy(review),
     answer ? STATUS_LABEL[answer.status] : '',
     show(answer?.value ?? null),
     best ? best.evidence.map((e) => `${formatSource(e)}${e.heading ? `, under "${e.heading}"` : ''}`).join('\n') : '',
@@ -277,6 +286,60 @@ function auditSheet(title: string, notes: string[], rows: string[][]): string {
   const cols = AUDIT_COLUMNS.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width}" customWidth="1"/>`).join('')
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="${headerRow}" topLeftCell="A${headerRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="14.5"/><cols>${cols}</cols><sheetData>${out.join('')}</sheetData><autoFilter ref="A${headerRow}:${last}${Math.max(headerRow, r - 1)}"/></worksheet>`
+}
+
+/* ---------- The Recommendation Summary tab ---------- */
+
+type SummaryRow = { heading: boolean; text: string }
+
+function summaryRows(state: SheetSummary): SummaryRow[] {
+  const { summary, review } = state
+  // Words the auditor typed have no sources; the sentences the AI wrote carry theirs.
+  if (review?.decision === 'changed') return state.lines.map((l) => ({ heading: l.kind === 'heading', text: l.kind === 'heading' ? l.text : `• ${l.text}` }))
+  if (summary?.status === 'found') {
+    return state.lines.map((l) => {
+      if (l.kind === 'heading') return { heading: true, text: l.text }
+      const source = summarySource(l.evidence)
+      return { heading: false, text: `• ${l.text}${source ? ` (${source})` : ''}` }
+    })
+  }
+  return [{ heading: false, text: summary?.reason ?? 'The summary was not written. Fill the sheet in again to add it.' }]
+}
+
+/** Keeps Thistle's heading in row 2 and writes the summary below it, one row for each sentence so no row grows past what Excel can show. */
+function summarySheet(xml: string, state: SheetSummary): string {
+  const rows = summaryRows(state)
+  const body = rows
+    .map((row, i) => {
+      const r = 3 + i
+      const lines = row.text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / SUMMARY_CHARACTERS_PER_LINE)), 0)
+      const height = Math.min(MAX_ROW_HEIGHT, lines * LINE_HEIGHT + 2)
+      return `<row r="${r}" ht="${height}" customHeight="1">${textCell(`B${r}`, row.heading ? STYLE.heading : STYLE.body, row.text)}</row>`
+    })
+    .join('')
+  return xml
+    .replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="B2:B${2 + rows.length}"/>`)
+    .replace(/<row r="3"[\s\S]*?(?=<\/sheetData>)/, () => body)
+}
+
+function summaryAuditRows(state: SheetSummary): string[][] {
+  const { summary, review } = state
+  if (!summary) return []
+  const section = 'Recommendation summary'
+  const decided = decidedBy(review)
+  if (review?.decision === 'changed') return [[section, 'Summary', review.value ?? '', decided, summary.status === 'found' ? 'Written by AI' : 'Not found', state.found ?? '', '', '', '', '']]
+  if (summary.status !== 'found') return [[section, 'Summary', '', decided, 'Not found', '', '', '', '', [summary.reason, ...summary.warnings].filter(Boolean).join('\n')]]
+  let heading = 'Summary'
+  let first = true
+  return state.lines.flatMap((l) => {
+    if (l.kind === 'heading') {
+      heading = l.text
+      return []
+    }
+    const warnings = first ? summary.warnings.join('\n') : ''
+    first = false
+    return [[section, heading, l.text, decided, 'Written by AI', '', summarySource(l.evidence), l.evidence.map((e) => `"${e.quote}"`).join('\n'), '', warnings]]
+  })
 }
 
 /* ---------- Putting it together ---------- */
@@ -373,18 +436,22 @@ export async function buildWorkbook({ result, reviews, caseRef, projectRef, fill
   for (const [row, sources] of rowSources) sheet.text(`AG${row}`, sources.join('; '))
   sheet.dropSavedResults()
 
+  const summaryState = buildSummary(result, reviews)
+  audit.push(...summaryAuditRows(summaryState))
+
   const withNotes = addNotes(await read(COMMENTS), await read(DRAWING), notes)
-  const left = [...caseItems, ...products.flatMap((p) => p.items)].filter((i) => i.needsDecision).length
+  const left = [...caseItems, ...products.flatMap((p) => p.items)].filter((i) => i.needsDecision).length + (summaryState.needsDecision ? 1 : 0)
   const summary = [
     `Filled from ${result.documents.map((d) => `${d.label} (${d.name})`).join(', ')}.`,
     `Documents read ${filledAt}. ${left === 0 ? 'Nothing is waiting for a decision.' : `${left} ${left === 1 ? 'answer is' : 'answers are'} still waiting for a decision.`}`,
-    `Sections filled: ${filledSections(result).map((s) => SECTION_TITLE[s]).join(', ')}, ${SECTION_TITLE.product}. The other sections are blank.`,
+    `Sections filled: ${[...filledSections(result).map((s) => SECTION_TITLE[s]), SECTION_TITLE.product, ...(summaryState.lines.length ? ['Recommendation Summary tab'] : [])].join(', ')}. The other sections are blank.`,
   ]
   const tooMany = [...result.extraProducts, ...products.slice(PRODUCT_COLUMNS.length).map((p) => p.name)]
   if (tooMany.length) summary.push(`The sheet has room for five products. Not included: ${tooMany.join(', ')}.`)
 
   const workbook = (await read('xl/workbook.xml')).replace('name="Template Changes"', 'name="Audit Trail"')
   zip.file(CORE_SHEET, sheet.xml)
+  zip.file(SUMMARY_SHEET, summarySheet(await read(SUMMARY_SHEET), summaryState))
   zip.file(COMMENTS, withNotes.comments)
   zip.file(DRAWING, withNotes.drawing)
   zip.file(AUDIT_SHEET, auditSheet(`Audit trail for case ${caseRef}`, summary, audit))

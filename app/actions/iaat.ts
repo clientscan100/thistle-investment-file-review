@@ -7,6 +7,7 @@ import type { ActionResult } from '@/app/actions/firm'
 import { getMembership, getRequestUser } from '@/lib/auth/session'
 import { fieldForKey, MAX_EXISTING, MAX_PRODUCTS, PRODUCT_FIELDS, productKey } from '@/lib/iaat/fields'
 import { loadExtraction, loadReviews } from '@/lib/iaat/load'
+import { buildSummary, SUMMARY_KEY } from '@/lib/iaat/summary-sheet'
 import { buildSheet, existingReviewKey, productReviewKey, type Decision } from '@/lib/iaat/types'
 import { normaliseValue } from '@/lib/iaat/values'
 
@@ -84,6 +85,24 @@ export async function decideAnswer(caseId: string, key: string, rawValue: string
   }
   const found = item.answer?.value ?? null
   return c.save(key, value === found ? 'accepted' : 'changed', value, found)
+}
+
+/** Accepts the summary as written (rawText is null), or saves the auditor's own wording. Empty wording leaves the tab blank. */
+export async function decideSummary(caseId: string, rawText: string | null): Promise<ActionResult> {
+  const c = await open(caseId)
+  if (c.error !== undefined) return { ok: false, error: c.error }
+  const { found } = buildSummary(c.result, c.reviews)
+  if (found === null) return { ok: false, error: 'There is no summary to decide on.' }
+  // An accepted summary is read back from the result, so only the auditor's own wording is stored.
+  if (rawText === null) return c.save(SUMMARY_KEY, 'accepted', null, found)
+  const parsed = RawValue.safeParse(rawText.trim())
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  return c.save(SUMMARY_KEY, parsed.data === found ? 'accepted' : 'changed', parsed.data === found ? null : parsed.data, found)
+}
+
+export async function undoSummaryDecision(caseId: string): Promise<ActionResult> {
+  const c = await open(caseId)
+  return c.error !== undefined ? { ok: false, error: c.error } : c.remove([SUMMARY_KEY])
 }
 
 export async function undoDecision(caseId: string, key: string): Promise<ActionResult> {

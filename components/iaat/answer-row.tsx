@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDateTime } from '@/lib/format'
-import { formatSource, perText, reviewIsOutdated, type Basis, type Candidate, type Evidence, type SheetItem } from '@/lib/iaat/types'
+import { formatSource, perText, reviewIsOutdated, type Basis, type Evidence, type SheetItem } from '@/lib/iaat/types'
 import { ageOn, displayValue } from '@/lib/iaat/values'
 import { cn } from '@/lib/utils'
 
@@ -97,7 +97,7 @@ export function AnswerRow({
               The documents now give {foundText ? `"${foundText}"` : 'no answer'}, which is different from when this was decided.
             </p>
           ) : null}
-          {current ? <Sources candidate={current} selected={selected} fileNames={fileNames} onShowSource={onShowSource} /> : null}
+          {current ? <Sources evidence={current.evidence} selected={selected} fileNames={fileNames} onShowSource={onShowSource} /> : null}
 
           {others.length ? (
             <div className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning-muted/50 p-3">
@@ -106,7 +106,7 @@ export function AnswerRow({
                 {others.map((c) => (
                   <li key={c.value} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     <span className="text-sm font-medium">{show(c.value)}</span>
-                    <Sources candidate={c} selected={selected} fileNames={fileNames} onShowSource={onShowSource} />
+                    <Sources evidence={c.evidence} selected={selected} fileNames={fileNames} onShowSource={onShowSource} />
                     {review ? null : (
                       <Button size="sm" variant="outline" className="ml-auto" disabled={pending} onClick={() => accept(c.value)}>
                         Use this<span className="sr-only"> answer: {show(c.value)}</span>
@@ -156,18 +156,18 @@ export function AnswerRow({
   )
 }
 
-function Sources({
-  candidate,
+export function Sources({
+  evidence,
   selected,
   fileNames,
   onShowSource,
 }: {
-  candidate: Candidate
+  evidence: Evidence[]
   selected: Evidence | null
   fileNames: Map<string, string>
   onShowSource: (evidence: Evidence) => void
 }) {
-  const unique = candidate.evidence.filter((e, i, all) => all.findIndex((o) => o.documentId === e.documentId && o.page === e.page) === i)
+  const unique = evidence.filter((e, i, all) => all.findIndex((o) => o.documentId === e.documentId && o.page === e.page) === i)
   return (
     <span className="flex min-w-0 max-w-full flex-wrap gap-1.5">
       {unique.map((e) => {

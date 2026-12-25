@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { base, caseId, checkCaseMatchesFixtures, connect, fail, fixtureDir, signIn, tmpDir } from './lib/test-session.mjs'
-import { MATCH, compare, print } from './lib/compare-iaat.mjs'
+import { MATCH, checkSummary, compare, print } from './lib/compare-iaat.mjs'
 
 const args = process.argv.slice(2)
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
@@ -53,6 +53,9 @@ const answers = result.answers ?? result
 const comparison = compare(answers, expected.fields, baseline.matched)
 print(comparison)
 
+const summaryProblems = checkSummary(result.summary, readJson(path.join(fixtureDir, 'summary-facts.json')))
+console.log(summaryProblems.length ? `\nFAIL: Recommendation Summary\n- ${summaryProblems.join('\n- ')}` : '\nRecommendation Summary: every expected fact is present, nothing forbidden, every point has a source.')
+
 if (args.includes('--write-baseline')) {
   const gateway = fs.readFileSync(path.join(fixtureDir, '..', '..', '..', 'lib', 'ai', 'gateway.ts'), 'utf8')
   const model = gateway.match(/anthropic\/claude-[\w.-]+/)?.[0] ?? 'unknown'
@@ -61,4 +64,4 @@ if (args.includes('--write-baseline')) {
   console.log(`Baseline written: ${matched.length} matching fields (${model}).`)
 }
 
-process.exit(comparison.regressions.length ? 1 : 0)
+process.exit(comparison.regressions.length || summaryProblems.length ? 1 : 0)
