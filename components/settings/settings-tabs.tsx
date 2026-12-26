@@ -1,18 +1,26 @@
 'use client'
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useState } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 export type SettingsTab = { value: string; label: string; content: React.ReactNode }
 
-export function SettingsTabs({ label, tabs }: { label: string; tabs: SettingsTab[] }) {
-  const router = useRouter()
-  const pathname = usePathname()
-  const requested = useSearchParams().get('tab')
-  const current = tabs.find((t) => t.value === requested)?.value ?? tabs[0].value
+type SettingsTabsProps = { label: string; tabs: SettingsTab[]; initialTab?: string }
+
+export function SettingsTabs({ label, tabs, initialTab }: SettingsTabsProps) {
+  const [current, setCurrent] = useState(() => tabs.find((t) => t.value === initialTab)?.value ?? tabs[0].value)
+
+  // Every tab is already rendered by the server, so switching only needs local state;
+  // the URL is kept in sync so links and refreshes land on the same tab.
+  function selectTab(value: string) {
+    setCurrent(value)
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', value)
+    window.history.replaceState(null, '', url)
+  }
 
   return (
-    <Tabs value={current} onValueChange={(value) => router.replace(`${pathname}?tab=${value}`, { scroll: false })} className="gap-6">
+    <Tabs value={current} onValueChange={selectTab} className="gap-6">
       <TabsList variant="line" aria-label={label} className="w-full justify-start gap-6 rounded-none border-b border-border p-0 group-data-[orientation=horizontal]/tabs:h-auto">
         {tabs.map((tab) => (
           <TabsTrigger
