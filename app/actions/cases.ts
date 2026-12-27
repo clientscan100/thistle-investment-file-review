@@ -103,6 +103,54 @@ export async function updateCase(id: string, input: CaseInput): Promise<ActionRe
   return { ok: true }
 }
 
+export async function moveCase(id: string, projectId: string | null): Promise<ActionResult> {
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, error: 'Case not found.' }
+  if (projectId !== null && !z.string().uuid().safeParse(projectId).success) {
+    return { ok: false, error: 'Choose a project from the list.' }
+  }
+  const c = await ctx()
+  if (!c) return { ok: false, error: 'Please sign in again.' }
+
+  const { data: kase, error: lookupError } = await c.supabase
+    .from('cases')
+    .select('client_id, project_id')
+    .eq('id', id)
+    .eq('company_id', c.membership.companyId)
+    .maybeSingle()
+  if (lookupError) return { ok: false, error: 'Could not find the case. Please try again.' }
+  if (!kase) return { ok: false, error: 'Case not found.' }
+  if (kase.project_id === projectId) return { ok: true }
+
+  if (projectId) {
+    const { data: project, error: projectError } = await c.supabase
+      .from('projects')
+      .select('id')
+      .eq('id', projectId)
+      .eq('client_id', kase.client_id)
+      .eq('company_id', c.membership.companyId)
+      .maybeSingle()
+    if (projectError) return { ok: false, error: 'Could not check the project. Please try again.' }
+    if (!project) return { ok: false, error: PROJECT_MISSING_MESSAGE }
+  }
+
+  const { data, error } = await c.supabase
+    .from('cases')
+    .update({ project_id: projectId, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('company_id', c.membership.companyId)
+    .select('id')
+  if (error) {
+    if (error.code === FOREIGN_KEY_VIOLATION) return { ok: false, error: PROJECT_MISSING_MESSAGE }
+    console.error('[cases] move failed', error.message)
+    return { ok: false, error: 'Could not move the case. Please try again.' }
+  }
+  if (!data?.length) return { ok: false, error: 'Case not found.' }
+  revalidatePath(`/dashboard/clients/${kase.client_id}`)
+  revalidatePath(`/dashboard/clients/${kase.client_id}/cases/${id}`)
+  revalidatePath('/dashboard/cases')
+  return { ok: true }
+}
+
 export async function deleteCase(id: string, confirmation: string): Promise<ActionResult<{ clientId: string }>> {
   if (!z.string().uuid().safeParse(id).success) return { ok: false, error: 'Case not found.' }
   const parsedConfirmation = z.string().max(CASE_REF_MAX_LENGTH).safeParse(confirmation)
