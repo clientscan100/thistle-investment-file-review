@@ -24,7 +24,9 @@ import { CASE_REF_MAX_LENGTH, PROJECT_REF_MAX_LENGTH } from '@/lib/cases/constan
 
 type Initial = { id: string; case_ref: string; project_id: string | null }
 
-export type ProjectOption = { id: string; project_ref: string }
+export type ProjectOption = { id: string; project_ref: string; client_id?: string }
+
+export type ClientOption = { id: string; legal_entity_name: string }
 
 const NO_PROJECT = 'none'
 const NEW_PROJECT = 'new'
@@ -35,6 +37,7 @@ export function CaseFormDialog({
   projects,
   initial,
   project,
+  clients,
 }: {
   mode: 'create' | 'edit'
   clientId: string
@@ -42,12 +45,16 @@ export function CaseFormDialog({
   initial?: Initial
   /** Preselects a project and renders the compact trigger used inside a project group. */
   project?: ProjectOption
+  /** When given, the dialog asks which client the case is for. Projects must carry their client_id. */
+  clients?: ClientOption[]
 }) {
   const initialProject = initial?.project_id ?? project?.id ?? NO_PROJECT
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [clientChoice, setClientChoice] = useState(clientId)
   const [projectChoice, setProjectChoice] = useState(initialProject)
+  const clientProjects = clients ? projects.filter((p) => p.client_id === clientChoice) : projects
   const [refLength, setRefLength] = useState(initial?.case_ref.length ?? 0)
   const [pending, startTransition] = useTransition()
   const refTooLong = refLength > CASE_REF_MAX_LENGTH
@@ -56,15 +63,22 @@ export function CaseFormDialog({
     setOpen(next)
     setError(null)
     if (next) {
+      setClientChoice(clientId)
       setProjectChoice(initialProject)
       setRefLength(initial?.case_ref.length ?? 0)
     }
+  }
+
+  function onClientChange(next: string) {
+    setClientChoice(next)
+    setProjectChoice(NO_PROJECT)
   }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     if (refTooLong) return
+    if (!clientChoice) return setError('Choose a client for this case.')
     const newProjectRef = String(f.get('new_project_ref') ?? '').trim()
     if (projectChoice === NEW_PROJECT && !newProjectRef) return setError('Enter a reference for the new project.')
     const input = {
@@ -75,11 +89,11 @@ export function CaseFormDialog({
     setError(null)
     startTransition(async () => {
       if (mode === 'create') {
-        const result = await createCase(clientId, input)
+        const result = await createCase(clientChoice, input)
         if (!result.ok) return setError(result.error)
         setOpen(false)
         toast.success('Case added')
-        router.push(`/dashboard/clients/${clientId}/cases/${result.data!.id}`)
+        router.push(`/dashboard/clients/${clientChoice}/cases/${result.data!.id}`)
       } else {
         const result = await updateCase(initial!.id, input)
         if (!result.ok) return setError(result.error)
@@ -101,7 +115,7 @@ export function CaseFormDialog({
         ) : mode === 'create' ? (
           <Button>
             <Plus aria-hidden="true" />
-            Add case
+            {clients ? 'New case' : 'Add case'}
           </Button>
         ) : (
           <Button variant="outline">
@@ -112,7 +126,7 @@ export function CaseFormDialog({
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{mode === 'create' ? 'Add case' : 'Edit case'}</DialogTitle>
+          <DialogTitle>{mode === 'create' ? (clients ? 'New case' : 'Add case') : 'Edit case'}</DialogTitle>
           <DialogDescription>Uploaded documents are grouped under the case reference.</DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
@@ -120,6 +134,23 @@ export function CaseFormDialog({
             <Alert variant="destructive" role="alert">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
+          ) : null}
+          {clients ? (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="case_client">Client</Label>
+              <Select value={clientChoice} onValueChange={onClientChange}>
+                <SelectTrigger id="case_client" className="w-full">
+                  <SelectValue placeholder="Choose a client" />
+                </SelectTrigger>
+                <SelectContent>
+                  {clients.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.legal_entity_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           ) : null}
           <div className="flex flex-col gap-2">
             <Label htmlFor="case_ref">Case reference</Label>
@@ -152,7 +183,7 @@ export function CaseFormDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NO_PROJECT}>No project</SelectItem>
-                {projects.map((p) => (
+                {clientProjects.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
                     {p.project_ref}
                   </SelectItem>

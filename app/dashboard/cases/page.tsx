@@ -9,6 +9,7 @@ import {
   type CaseReadStatus,
   type CaseSortKey,
 } from '@/components/cases/all-cases-table'
+import { CaseFormDialog } from '@/components/cases/case-form-dialog'
 import { isManager, requireMember } from '@/lib/auth/session'
 import { shownStatus } from '@/lib/documents/running'
 import { cn } from '@/lib/utils'
@@ -71,7 +72,11 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
     query = query.or(filters.join(','))
   }
 
-  const { data: cases, error } = await query
+  const [{ data: cases, error }, { data: clientOptions }, { data: projectOptions }] = await Promise.all([
+    query,
+    supabase.from('clients').select('id, legal_entity_name').order('legal_entity_name').limit(1000),
+    supabase.from('projects').select('id, project_ref, client_id').order('project_ref').limit(2000),
+  ])
   if (error) throw new Error(`Could not load cases: ${error.message}`)
 
   const all: AllCasesRow[] = cases.map((c) => {
@@ -117,7 +122,15 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Cases" description="Every case across your clients" />
+      <PageHeader
+        title="Cases"
+        description="Every case across your clients"
+        actions={
+          clientOptions?.length ? (
+            <CaseFormDialog mode="create" clientId="" clients={clientOptions} projects={projectOptions ?? []} />
+          ) : null
+        }
+      />
       <div className="flex flex-col gap-4 px-6 py-6 lg:px-10">
         <SearchForm
           path="/dashboard/cases"
