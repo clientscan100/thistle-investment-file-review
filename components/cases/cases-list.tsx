@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { FolderOpen } from 'lucide-react'
-import { formatDate } from '@/lib/format'
+import { DateText } from '@/components/app/date-text'
 
 export type CaseRow = {
   id: string
@@ -27,7 +27,7 @@ export function CasesList({ clientId, cases }: { clientId: string; cases: CaseRo
                 <span className="font-normal text-muted-foreground">Case </span>
                 <span className="font-mono">{c.caseRef}</span>
               </span>
-              <span className="truncate text-xs text-muted-foreground">Added {formatDate(c.createdAt)}</span>
+              <span className="truncate text-xs text-muted-foreground">Added <DateText value={c.createdAt} /></span>
             </span>
             <span className="shrink-0 text-xs text-muted-foreground">
               {c.documentCount} {c.documentCount === 1 ? 'document' : 'documents'}

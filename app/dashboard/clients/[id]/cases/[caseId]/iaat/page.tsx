@@ -9,7 +9,7 @@ import { FillAgainButton } from '@/components/iaat/fill-again-button'
 import { FillingProgress } from '@/components/iaat/filling-progress'
 import { ReviewWorkspace } from '@/components/iaat/review-workspace'
 import { requireMember } from '@/lib/auth/session'
-import { formatDateTime } from '@/lib/format'
+import { getFormatters } from '@/lib/auth/profile'
 import { suggestDocumentType, type DocumentType } from '@/lib/iaat/document-types'
 import { loadExtraction, loadReviews } from '@/lib/iaat/load'
 import { isSheetRunning } from '@/lib/iaat/running'
@@ -81,7 +81,7 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
         title="Investment Advice Assessment (IAAT)"
         description={
           result && !running
-            ? `${COVERS} Filled in ${formatDateTime(extraction?.finishedAt)}.`
+            ? `${COVERS} Filled in ${(await getFormatters()).formatDateTime(extraction?.finishedAt)}.`
             : COVERS
         }
         actions={

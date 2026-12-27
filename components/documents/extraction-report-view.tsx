@@ -26,7 +26,7 @@ import {
   type GapKind,
   type Verification,
 } from '@/lib/documents/report'
-import { formatDateTime } from '@/lib/format'
+import { DateText } from '@/components/app/date-text'
 import { cn } from '@/lib/utils'
 
 type Filter = 'all' | 'review' | 'checked' | Verification
@@ -457,7 +457,7 @@ function BlockRow({
               <p className="flex items-start gap-1.5 text-pretty">
                 <Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
                 <span>
-                  Checked by {check.name}, {formatDateTime(check.at)}
+                  Checked by {check.name}, <DateText value={check.at} time />
                 </span>
               </p>
               <Button variant="ghost" size="xs" onClick={() => onSetChecked([block.id], false)} aria-label={`Undo check on ${what}`}>

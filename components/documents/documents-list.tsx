@@ -9,7 +9,8 @@ import { useCaseStatus } from '@/components/cases/use-case-status'
 import { documentStatusKey } from '@/lib/cases/status'
 import { fileKindLabel } from '@/lib/documents/constants'
 import type { ExtractionProgress } from '@/lib/documents/progress'
-import { formatBytes, formatDate } from '@/lib/format'
+import { DateText } from '@/components/app/date-text'
+import { formatBytes } from '@/lib/format'
 
 export type DocumentRow = {
   id: string
@@ -52,7 +53,7 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-medium">{d.name}</span>
               <span className="text-xs text-muted-foreground">
-                {fileKindLabel(d.mimeType)} · {formatBytes(d.sizeBytes)} · {formatDate(d.createdAt)}
+                {fileKindLabel(d.mimeType)} · {formatBytes(d.sizeBytes)} · <DateText value={d.createdAt} />
               </span>
               {d.status === 'running' ? <ReadingProgress progress={liveProgress(d)} documentName={d.name} className="mt-2 max-w-md" /> : null}
             </span>

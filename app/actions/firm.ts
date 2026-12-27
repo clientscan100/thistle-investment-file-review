@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { writeAudit } from '@/lib/audit'
 import { passwordProblem } from '@/lib/auth/password-policy'
 import { getMembership, getRequestUser, isManager } from '@/lib/auth/session'
+import { isDateFormat, isTimeZone } from '@/lib/display-prefs'
 import { createServiceClient } from '@/lib/supabase/server'
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string }
@@ -319,14 +320,73 @@ export async function updateSso(input: { enabled: boolean; domain: string; tenan
   return { ok: true }
 }
 
-export async function updateProfileName(input: { fullName: string }): Promise<ActionResult> {
-  const parsed = z.object({ fullName: z.string().trim().min(1).max(200) }).safeParse(input)
-  if (!parsed.success) return { ok: false, error: 'Please enter your name.' }
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((value) => (value === '' ? null : value))
+
+const profileSchema = z.object({
+  fullName: z.string().trim().min(1).max(200),
+  jobTitle: optionalText(100),
+  phone: optionalText(40).refine((value) => value === null || /^\+?[0-9 ()\-.]{6,30}$/.test(value)),
+  professionalRegistration: optionalText(60),
+})
+
+export async function updateProfile(input: {
+  fullName: string
+  jobTitle: string
+  phone: string
+  professionalRegistration: string
+}): Promise<ActionResult> {
+  const parsed = profileSchema.safeParse(input)
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0]
+    if (field === 'phone') return { ok: false, error: 'Please enter a valid phone number, for example +44 7700 900123.' }
+    if (field === 'fullName') return { ok: false, error: 'Please enter your name.' }
+    return { ok: false, error: 'One of the fields is too long.' }
+  }
   const { supabase, user } = await getRequestUser()
   if (!user) return { ok: false, error: 'Please sign in again.' }
-  const { error } = await supabase.from('profiles').update({ full_name: parsed.data.fullName }).eq('id', user.id)
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      full_name: parsed.data.fullName,
+      job_title: parsed.data.jobTitle,
+      phone: parsed.data.phone,
+      professional_registration: parsed.data.professionalRegistration,
+    })
+    .eq('id', user.id)
   if (error) return { ok: false, error: UNEXPECTED }
   revalidatePath('/dashboard', 'layout')
+  return { ok: true }
+}
+
+export async function updateDisplayPreferences(input: { dateFormat: string; timeZone: string }): Promise<ActionResult> {
+  if (!isDateFormat(input.dateFormat) || !isTimeZone(input.timeZone)) return { ok: false, error: 'Please choose from the lists.' }
+  const { supabase, user } = await getRequestUser()
+  if (!user) return { ok: false, error: 'Please sign in again.' }
+  const { error } = await supabase
+    .from('profiles')
+    .update({ date_format: input.dateFormat, time_zone: input.timeZone })
+    .eq('id', user.id)
+  if (error) return { ok: false, error: UNEXPECTED }
+  revalidatePath('/dashboard', 'layout')
+  return { ok: true }
+}
+
+export async function updateNotificationPreferences(input: { readFinished: boolean; readFailed: boolean }): Promise<ActionResult> {
+  const parsed = z.object({ readFinished: z.boolean(), readFailed: z.boolean() }).safeParse(input)
+  if (!parsed.success) return { ok: false, error: UNEXPECTED }
+  const { supabase, user } = await getRequestUser()
+  if (!user) return { ok: false, error: 'Please sign in again.' }
+  const { error } = await supabase
+    .from('profiles')
+    .update({ notify_read_finished: parsed.data.readFinished, notify_read_failed: parsed.data.readFailed })
+    .eq('id', user.id)
+  if (error) return { ok: false, error: UNEXPECTED }
+  revalidatePath('/dashboard/account')
   return { ok: true }
 }
 

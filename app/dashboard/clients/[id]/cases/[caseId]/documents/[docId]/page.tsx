@@ -17,7 +17,8 @@ import type { ExtractionProgress } from '@/lib/documents/progress'
 import { parseBlockChecks, type ExtractionReport } from '@/lib/documents/report'
 import { requireMember } from '@/lib/auth/session'
 import { fileKindLabel } from '@/lib/documents/constants'
-import { formatBytes, formatDateTime } from '@/lib/format'
+import { getFormatters } from '@/lib/auth/profile'
+import { formatBytes } from '@/lib/format'
 
 export const metadata = { title: 'Document' }
 
@@ -73,7 +74,7 @@ export default async function DocumentPage({
           <span className="inline-flex flex-wrap items-center gap-2 text-sm">
             <ExtractionStatusBadge status={status} />
             {fileKindLabel(doc.mime_type)} · {formatBytes(doc.size_bytes)}
-            {status === 'done' && doc.extracted_at ? ` · read ${formatDateTime(doc.extracted_at)}` : null}
+            {status === 'done' && doc.extracted_at ? ` · read ${(await getFormatters()).formatDateTime(doc.extracted_at)}` : null}
           </span>
         }
         actions={

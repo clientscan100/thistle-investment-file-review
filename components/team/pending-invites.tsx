@@ -5,7 +5,7 @@ import { useTransition } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { revokeInvitation } from '@/app/actions/firm'
-import { formatDate } from '@/lib/format'
+import { DateText } from '@/components/app/date-text'
 
 type Invite = { id: string; email: string; role: string; expires_at: string }
 
@@ -33,7 +33,7 @@ function InviteRow({ invite }: { invite: Invite }) {
       <div className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{invite.email}</span>
         <span className="text-xs capitalize text-muted-foreground">
-          {invite.role} · expires {formatDate(invite.expires_at)}
+          {invite.role} · expires <DateText value={invite.expires_at} />
         </span>
       </div>
       <Button
