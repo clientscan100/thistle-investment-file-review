@@ -13,15 +13,15 @@ export function FillAgainButton({ caseId, documents }: { caseId: string; documen
       <DialogTrigger asChild>
         <Button variant="outline">
           <RefreshCw aria-hidden="true" />
-          Fill in again
+          Generate again
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Fill in again</DialogTitle>
+          <DialogTitle>Generate again</DialogTitle>
           <DialogDescription>Your decisions are kept. Any that no longer match what the documents say will be marked for another look.</DialogDescription>
         </DialogHeader>
-        <DocumentSetup caseId={caseId} documents={documents} submitLabel="Fill in again" onStarted={() => setOpen(false)} />
+        <DocumentSetup caseId={caseId} documents={documents} submitLabel="Generate again" onStarted={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   )

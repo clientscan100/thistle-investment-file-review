@@ -4,7 +4,7 @@ import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
 import { CaseFormDialog } from '@/components/cases/case-form-dialog'
 import { DeleteCaseButton } from '@/components/cases/delete-case-button'
-import { IaatCallout } from '@/components/cases/iaat-callout'
+import { IaatCallout, type SheetState } from '@/components/cases/iaat-callout'
 import { DocumentsList } from '@/components/documents/documents-list'
 import { DocumentUploader } from '@/components/documents/document-uploader'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
@@ -12,6 +12,8 @@ import type { ExtractionProgress } from '@/lib/documents/progress'
 import { parseBlockChecks } from '@/lib/documents/report'
 import { shownStatus } from '@/lib/documents/running'
 import { isManager, requireMember } from '@/lib/auth/session'
+import { getFormatters } from '@/lib/auth/profile'
+import { isSheetRunning } from '@/lib/iaat/running'
 
 export const metadata = { title: 'Case' }
 
@@ -20,7 +22,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   if (!z.string().uuid().safeParse(id).success || !z.string().uuid().safeParse(caseId).success) notFound()
   const { supabase, membership } = await requireMember()
 
-  const [{ data: kase }, { data: client }, { data: projects }, { data: rawDocuments }] = await Promise.all([
+  const [{ data: kase }, { data: client }, { data: projects }, { data: rawDocuments }, { data: sheetRow }] = await Promise.all([
     supabase.from('cases').select('id, case_ref, project_id').eq('id', caseId).eq('client_id', id).maybeSingle(),
     supabase.from('clients').select('legal_entity_name').eq('id', id).maybeSingle(),
     supabase.from('projects').select('id, project_ref').eq('client_id', id).order('project_ref'),
@@ -29,8 +31,18 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
       .select('id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, extracted_at, content_chars, content_truncated, created_at, gap_count, block_checks, to_check:extraction_report->stats->>reviewBlocks, extracted_count:extraction_report->stats->>blocks')
       .eq('case_id', caseId)
       .order('created_at', { ascending: false }),
+    // Status only: the sheet's result can be large and is not needed here.
+    supabase.from('case_extractions').select('status, started_at, finished_at').eq('case_id', caseId).maybeSingle(),
   ])
   if (!kase || !client) notFound()
+
+  let sheet: SheetState = 'none'
+  if (sheetRow) {
+    if (isSheetRunning(sheetRow.status, sheetRow.started_at)) sheet = 'running'
+    else if (sheetRow.status === 'done') sheet = 'done'
+    else sheet = 'failed'
+  }
+  const filledAt = sheet === 'done' && sheetRow?.finished_at ? (await getFormatters()).formatDateTime(sheetRow.finished_at) : null
   const documents = (rawDocuments ?? []).map((d) => {
     const shown = shownStatus(d.extraction_status, d.extracted_at, d.extraction_error)
     return { ...d, extraction_status: shown.status, extraction_error: shown.error }
@@ -59,6 +71,9 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
       />
       <div className="flex flex-col gap-6 px-6 py-6 lg:px-10">
         <IaatCallout
+          caseId={caseId}
+          sheet={sheet}
+          filledAt={filledAt}
           href={`/dashboard/clients/${id}/cases/${caseId}/iaat`}
           total={documents?.length ?? 0}
           read={(documents ?? []).filter((d) => d.extraction_status === 'done').length}

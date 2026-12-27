@@ -379,14 +379,20 @@ function VerificationBadge({ verification, method }: { verification: Verificatio
   return (
     <span
       className={cn(
-        'inline-flex w-fit items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium',
+        'inline-flex w-fit items-center gap-2 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap',
         verification === 'mismatch' && 'border-destructive/50 bg-destructive/10 text-foreground',
         verification === 'ai_read_unverified' && 'border-warning/40 bg-warning-muted text-warning-foreground',
         (verification === 'from_pdf_text' || verification === 'image_described') && 'border-border bg-card text-foreground',
       )}
     >
       <Icon
-        className={cn('size-3.5', verification === 'from_pdf_text' && 'text-success', verification === 'mismatch' && 'text-destructive')}
+        strokeWidth={2.25}
+        className={cn(
+          'size-5 shrink-0',
+          verification === 'from_pdf_text' && 'text-success',
+          verification === 'image_described' && 'text-brand',
+          verification === 'mismatch' && 'text-destructive',
+        )}
         aria-hidden="true"
       />
       {verificationLabel(verification, method)}
@@ -422,7 +428,7 @@ function BlockRow({
         !checked && block.verification === 'ai_read_unverified' && 'bg-warning-muted/60',
       )}
     >
-      <div className="flex shrink-0 flex-row flex-wrap items-center gap-2 md:w-44 md:flex-col md:items-start md:gap-1.5">
+      <div className="flex shrink-0 flex-row flex-wrap items-center gap-2 md:w-56 md:flex-col md:items-start md:gap-1.5">
         <VerificationBadge verification={block.verification} method={method} />
         <span className="text-xs text-muted-foreground">
           {block.page !== null ? `Page ${block.page} · ` : ''}
