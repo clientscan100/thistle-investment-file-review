@@ -4,10 +4,10 @@ Written 23 Dec 2026. Repo `clientscan100/thistle-investment-file-review`, live a
 
 ## 1. Current state
 
-- **Works:** sign-in (Microsoft SSO tenant gate), company and team users, clients, projects, cases, document upload and reading, results review, and the IAAT workbook (stages 1 to 3: advice details, client and partner facts, products, objectives, expenditure, risk profile, existing products) with Excel download.
-- **Merged:** all recent PRs (#42 to #49 checked); `main` is `19ba691` (PR #49, Sonnet 5.6). Migrations 001 to 012 are applied live. No pending migration.
-- **Open PRs:** none. Left over: a local branch `v0/iaat-accuracy-fixes` (already merged as #48) and stale tracking refs.
-- **Not done:** IAAT summary tab; accuracy measured against hand-completed cases (none exist yet).
+- **Works:** sign-in (Microsoft SSO tenant gate), company and team users, clients, projects, cases, document upload and reading, results review, and the IAAT workbook (stages 1 to 3: advice details, client and partner facts, products, objectives, expenditure, risk profile, existing products, plus the "Recommendation Summary" tab) with Excel download.
+- **Merged:** PR #67 is the latest checked; `main` is `948bbf1`. Migrations 001 to 013 are in the repo. No pending migration known.
+- **Open PRs:** none. Left over: a local branch `v0/account-profile-details` (already merged) and stale tracking refs.
+- **Not done:** accuracy measured against hand-completed cases (none exist yet).
 - **Deploy:** Vercel checks passed on #49. Production deploy was expected automatically; not confirmed in this chat.
 
 ## 2. Decisions and why
@@ -69,7 +69,5 @@ Also run `pnpm typecheck`.
 1. Run `pnpm test:iaat` 2 to 3 more times on 5.6; record variance, token cost and time per run. Do not change `baseline.json` until the spread is known.
 2. Test temperature 0 on IAAT questions, then Opus 5.6 on pension and expenditure questions only, using `pnpm test:iaat` to compare.
 3. Look at the two misses (`fin_debt_comments`, `ex3_transfer_value`) and decide whether the key or the code is wrong.
-4. Get Thistle's answers to the 3 template questions; adjust assumptions if they differ.
-5. Collect 10 to 15 hand-completed real cases and measure accuracy.
-6. Build the IAAT summary tab.
-7. Housekeeping: delete leftover local branch and tracking refs; confirm Azure sign-in; re-render the demo video.
+4. Collect 10 to 15 hand-completed real cases and measure accuracy.
+5. Housekeeping: delete leftover local branch and tracking refs; confirm Azure sign-in; re-render the demo video.
