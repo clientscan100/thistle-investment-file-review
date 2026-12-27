@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
-import { Building2, FolderOpen, Menu, Settings2, UserRound, Users } from 'lucide-react'
+import { Building2, FolderOpen, Loader2, Menu, Settings2, UserRound, Users } from 'lucide-react'
 import { AccountMenu } from '@/components/app/account-menu'
 import { BrandMark } from '@/components/app/brand-mark'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -40,6 +40,31 @@ type Identity = {
   userName: string
   userEmail: string
   role: string
+  /** Documents being read and assessments generating, across the company. */
+  runningCount: number
+  /** Documents or assessments that failed and need someone to retry them. */
+  attentionCount: number
+}
+
+function NavIndicator({ running, attention }: { running: number; attention: number }) {
+  if (attention > 0) {
+    return (
+      <span className="ml-auto rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-destructive-foreground">
+        {attention}
+        <span className="sr-only"> {attention === 1 ? 'case needs attention' : 'cases need attention'}</span>
+      </span>
+    )
+  }
+  if (running > 0) {
+    return (
+      <span className="ml-auto flex items-center gap-1.5 text-xs text-sidebar-foreground/75">
+        <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        {running}
+        <span className="sr-only"> {running === 1 ? 'item running' : 'items running'}</span>
+      </span>
+    )
+  }
+  return null
 }
 
 function Brand({ firmName }: { firmName: string }) {
@@ -85,6 +110,9 @@ function MenuBody({ identity, onNavigate }: { identity: Identity; onNavigate?: (
                       >
                         <item.icon className={cn('size-4 shrink-0', active && 'text-sidebar-indicator')} aria-hidden="true" />
                         {item.label}
+                        {item.href === '/dashboard/cases' ? (
+                          <NavIndicator running={identity.runningCount} attention={identity.attentionCount} />
+                        ) : null}
                       </Link>
                     </li>
                   )

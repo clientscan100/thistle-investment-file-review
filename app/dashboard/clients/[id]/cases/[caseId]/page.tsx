@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
 import { CaseFormDialog } from '@/components/cases/case-form-dialog'
-import { DeleteCaseButton } from '@/components/cases/delete-case-button'
+import { CaseMoreMenu } from '@/components/cases/delete-case-button'
 import { IaatCallout, type SheetState } from '@/components/cases/iaat-callout'
 import { DocumentsList } from '@/components/documents/documents-list'
 import { DocumentUploader } from '@/components/documents/document-uploader'
@@ -57,15 +57,16 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
             items={[
               { label: 'Clients', href: '/dashboard' },
               { label: client.legal_entity_name, href: `/dashboard/clients/${id}` },
-              ...(project ? [{ label: project.project_ref, href: `/dashboard/clients/${id}` }] : []),
+              ...(project ? [{ label: project.project_ref }] : []),
             ]}
           />
         }
-        title={`Case ${kase.case_ref}`}
+        label="Case"
+        title={kase.case_ref}
         actions={
           <>
             <CaseFormDialog mode="edit" clientId={id} projects={projects ?? []} initial={kase} />
-            {isManager(membership.role) ? <DeleteCaseButton id={kase.id} caseRef={kase.case_ref} /> : null}
+            {isManager(membership.role) ? <CaseMoreMenu id={kase.id} caseRef={kase.case_ref} /> : null}
           </>
         }
       />

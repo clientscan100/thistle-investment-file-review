@@ -3,6 +3,16 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 
@@ -36,14 +46,22 @@ export function DownloadButton({
   caseId,
   variant,
   className,
+  unchecked = 0,
+  toDecide = 0,
 }: {
   caseId: string
   variant?: React.ComponentProps<typeof Button>['variant']
   className?: string
+  /** Answers nobody has accepted or changed yet. */
+  unchecked?: number
+  /** Answers that are conflicts, gaps or changed since they were decided. */
+  toDecide?: number
 }) {
   const [pending, setPending] = useState(false)
+  const [confirming, setConfirming] = useState(false)
 
-  async function handleClick() {
+  async function download() {
+    setConfirming(false)
     setPending(true)
     try {
       await downloadSheet(caseId)
@@ -56,9 +74,33 @@ export function DownloadButton({
   }
 
   return (
-    <Button variant={variant} className={className} onClick={handleClick} disabled={pending} aria-busy={pending}>
-      {pending ? <Spinner className="size-4" /> : <Download aria-hidden="true" />}
-      Download Excel
-    </Button>
+    <>
+      <Button
+        variant={variant}
+        className={className}
+        onClick={() => (unchecked > 0 ? setConfirming(true) : void download())}
+        disabled={pending}
+        aria-busy={pending}
+      >
+        {pending ? <Spinner className="size-4" /> : <Download aria-hidden="true" />}
+        Download Excel
+      </Button>
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Download before everything is checked?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {unchecked} {unchecked === 1 ? 'answer has' : 'answers have'} not been accepted or changed yet
+              {toDecide > 0 ? `, and ${toDecide} ${toDecide === 1 ? 'needs' : 'need'} a decision` : ''}. Unchecked answers are
+              downloaded as FileTrace found them.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void download()}>Download anyway</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }

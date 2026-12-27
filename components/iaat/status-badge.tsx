@@ -11,5 +11,5 @@ const TONE: Record<AnswerStatus, string> = {
 }
 
 export function StatusBadge({ status }: { status: AnswerStatus }) {
-  return <span className={cn('inline-flex rounded-md border px-2 py-0.5 text-xs font-medium', TONE[status])}>{STATUS_LABEL[status]}</span>
+  return <span className={cn('inline-flex rounded-md border px-2 py-0.5 text-sm font-medium', TONE[status])}>{STATUS_LABEL[status]}</span>
 }

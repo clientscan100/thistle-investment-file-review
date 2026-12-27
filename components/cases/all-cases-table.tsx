@@ -1,8 +1,19 @@
 import Link from 'next/link'
-import { FolderOpen } from 'lucide-react'
+import { CheckCircle2, CircleAlert, FileX, FolderOpen, LoaderCircle } from 'lucide-react'
 import { ClickableRow } from '@/components/app/clickable-row'
+import { SortHeader, type SortDir } from '@/components/app/sort-header'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { DateText } from '@/components/app/date-text'
+import { cn } from '@/lib/utils'
+
+export type CaseReadStatus = 'empty' | 'reading' | 'failed' | 'read'
+
+export const CASE_STATUS_LABELS: Record<CaseReadStatus, string> = {
+  empty: 'No documents',
+  reading: 'Reading',
+  failed: 'Needs a retry',
+  read: 'Read',
+}
 
 export type AllCasesRow = {
   id: string
@@ -11,10 +22,43 @@ export type AllCasesRow = {
   clientName: string
   projectRef: string | null
   documentCount: number
+  status: CaseReadStatus
   createdAt: string
 }
 
-export function AllCasesTable({ cases, searching }: { cases: AllCasesRow[]; searching: boolean }) {
+export type CaseSortKey = 'case' | 'client' | 'documents' | 'status' | 'added'
+
+const STATUS_STYLE: Record<CaseReadStatus, { icon: typeof CheckCircle2; className: string }> = {
+  empty: { icon: FileX, className: 'text-muted-foreground' },
+  reading: { icon: LoaderCircle, className: 'text-brand' },
+  failed: { icon: CircleAlert, className: 'text-destructive' },
+  read: { icon: CheckCircle2, className: 'text-success' },
+}
+
+function StatusCell({ status }: { status: CaseReadStatus }) {
+  const { icon: Icon, className } = STATUS_STYLE[status]
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 text-sm font-medium', className)}>
+      <Icon className={cn('size-4', status === 'reading' && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
+      {CASE_STATUS_LABELS[status]}
+    </span>
+  )
+}
+
+export function AllCasesTable({
+  cases,
+  searching,
+  sort,
+  dir,
+  params,
+}: {
+  cases: AllCasesRow[]
+  searching: boolean
+  sort: CaseSortKey
+  dir: SortDir
+  /** Search term and status filter, kept when the column order changes. */
+  params: Record<string, string | undefined>
+}) {
   if (cases.length === 0) {
     return (
       <Empty className="rounded-lg border border-dashed border-border bg-card">
@@ -25,7 +69,7 @@ export function AllCasesTable({ cases, searching }: { cases: AllCasesRow[]; sear
           <EmptyTitle>{searching ? 'No matching cases' : 'No cases yet'}</EmptyTitle>
           <EmptyDescription>
             {searching ? (
-              'Try a different case reference, client or project.'
+              'Try a different search or clear the status filter.'
             ) : (
               <>
                 Cases are added from a client. <Link href="/dashboard">Go to clients</Link>
@@ -37,16 +81,29 @@ export function AllCasesTable({ cases, searching }: { cases: AllCasesRow[]; sear
     )
   }
 
+  const header = (key: CaseSortKey, label: string, className?: string) => (
+    <SortHeader
+      label={label}
+      sortKey={key}
+      active={sort === key}
+      dir={dir}
+      path="/dashboard/cases"
+      params={params}
+      className={className}
+    />
+  )
+
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-card">
       <table className="w-full text-sm">
-        <thead className="border-b border-border bg-brand-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+        <thead className="border-b border-border bg-brand-muted text-left text-xs text-muted-foreground">
           <tr>
-            <th scope="col" className="px-4 py-3 font-medium">Case</th>
-            <th scope="col" className="px-4 py-3 font-medium">Client</th>
-            <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Project</th>
-            <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Documents</th>
-            <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">Added</th>
+            {header('case', 'Case')}
+            {header('client', 'Client')}
+            <th scope="col" className="hidden px-4 py-3 font-medium uppercase tracking-wide md:table-cell">Project</th>
+            {header('status', 'Status')}
+            {header('documents', 'Documents', 'hidden sm:table-cell')}
+            {header('added', 'Added', 'hidden lg:table-cell')}
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -66,6 +123,7 @@ export function AllCasesTable({ cases, searching }: { cases: AllCasesRow[]; sear
                 </Link>
               </td>
               <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">{c.projectRef ?? '—'}</td>
+              <td className="px-4 py-3"><StatusCell status={c.status} /></td>
               <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">{c.documentCount}</td>
               <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell"><DateText value={c.createdAt} /></td>
             </ClickableRow>

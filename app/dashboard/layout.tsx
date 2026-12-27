@@ -1,14 +1,16 @@
 import { AppSidebar } from '@/components/app/app-sidebar'
 import { DisplayPrefsProvider } from '@/components/app/display-prefs-provider'
+import { getAttention } from '@/lib/attention'
 import { getOwnProfile } from '@/lib/auth/profile'
 import { requireMember } from '@/lib/auth/session'
 import { toDisplayPrefs } from '@/lib/display-prefs'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user, membership } = await requireMember()
-  const [{ data: company }, profile] = await Promise.all([
+  const [{ data: company }, profile, attention] = await Promise.all([
     supabase.from('companies').select('name').eq('id', membership.companyId).single(),
     getOwnProfile(),
+    getAttention(supabase),
   ])
 
   return (
@@ -19,6 +21,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
           userName={profile?.full_name || user.email || 'You'}
           userEmail={user.email ?? ''}
           role={membership.role}
+          runningCount={attention.runningTotal}
+          attentionCount={attention.attentionTotal}
         />
         <main id="main-content" className="flex min-w-0 flex-1 flex-col">
           {children}

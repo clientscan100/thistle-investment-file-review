@@ -32,9 +32,9 @@ export function DeleteDocumentButton({ documentId, documentName, disabled }: { d
           size="icon"
           disabled={disabled}
           title={disabled ? 'Wait until reading finishes to delete' : 'Delete document'}
-          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          className="size-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
-          <Trash2 aria-hidden="true" />
+          <Trash2 aria-hidden="true" className="size-5" />
           <span className="sr-only">Delete {documentName}</span>
         </Button>
       </AlertDialogTrigger>

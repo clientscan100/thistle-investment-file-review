@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Building2, FolderOpen, Layers } from 'lucide-react'
 import { SearchForm } from '@/components/app/search-form'
 import { ClickableRow } from '@/components/app/clickable-row'
+import { SortHeader, type SortDir } from '@/components/app/sort-header'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { DateText } from '@/components/app/date-text'
 
@@ -16,7 +17,31 @@ export type ClientRow = {
   caseCount: number
 }
 
-export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; initialQuery: string }) {
+export type ClientSortKey = 'name' | 'projects' | 'cases' | 'updated'
+
+export function ClientsTable({
+  clients,
+  initialQuery,
+  sort,
+  dir,
+}: {
+  clients: ClientRow[]
+  initialQuery: string
+  sort: ClientSortKey
+  dir: SortDir
+}) {
+  const header = (key: ClientSortKey, label: string, className?: string) => (
+    <SortHeader
+      label={label}
+      sortKey={key}
+      active={sort === key}
+      dir={dir}
+      path="/dashboard"
+      params={{ q: initialQuery || undefined }}
+      className={className}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-4">
       <SearchForm
@@ -45,12 +70,12 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-brand-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Client name</th>
-                <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Client reference</th>
-                <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">Primary contact</th>
-                <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Projects</th>
-                <th scope="col" className="px-4 py-3 font-medium">Cases</th>
-                <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Updated</th>
+                {header('name', 'Client name')}
+                <th scope="col" className="hidden px-4 py-3 font-medium uppercase tracking-wide md:table-cell">Client reference</th>
+                <th scope="col" className="hidden px-4 py-3 font-medium uppercase tracking-wide lg:table-cell">Primary contact</th>
+                {header('projects', 'Projects', 'hidden sm:table-cell')}
+                {header('cases', 'Cases')}
+                {header('updated', 'Updated', 'hidden md:table-cell')}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
