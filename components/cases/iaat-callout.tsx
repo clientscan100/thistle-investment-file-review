@@ -69,12 +69,21 @@ export function IaatCallout({
           <h2 id="iaat-callout-heading" className="font-serif text-xl font-semibold text-balance md:text-2xl">
             Investment Advice Assessment (IAAT)
           </h2>
-          <p className="leading-relaxed text-brand-foreground/80 text-pretty">
+          <p className="max-w-prose leading-relaxed text-brand-foreground/80 text-pretty">
             Firm and adviser, advice details, client facts, objectives, expenditure and recommended products, filled in
             from this case&apos;s documents for you to review.
           </p>
-          <p className="pt-1 text-sm font-medium text-brand-foreground">{status}</p>
-          {sheetNote ? <p className="text-sm text-brand-foreground/80">{sheetNote}</p> : null}
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-brand-foreground/15 pt-3 text-sm">
+            <span className="font-medium text-brand-foreground">{status}</span>
+            {sheetNote ? (
+              <>
+                <span aria-hidden="true" className="text-brand-foreground/40">
+                  |
+                </span>
+                <span className="text-brand-foreground/80">{sheetNote}</span>
+              </>
+            ) : null}
+          </p>
         </div>
       </div>
       {hasDocuments ? (

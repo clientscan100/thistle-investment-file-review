@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { createClient } from '@/lib/supabase/client'
 import { ACCEPT_ATTRIBUTE, isAllowedMimeType, MAX_UPLOAD_BYTES } from '@/lib/documents/constants'
@@ -203,40 +204,36 @@ export function DocumentUploader({
         void handleFiles(e.dataTransfer.files)
       }}
       className={cn(
-        'flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-6 py-4 text-center transition-colors sm:flex-row sm:justify-start sm:gap-4 sm:text-left',
+        'flex flex-col items-center gap-4 rounded-lg border-2 border-dashed px-6 py-5 text-center transition-colors sm:flex-row sm:text-left',
         dragging ? 'border-brand bg-brand-muted' : 'border-border bg-card',
       )}
     >
-      <span className="flex size-10 items-center justify-center rounded-full bg-brand-muted text-brand">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-muted text-brand">
         {uploading ? <Spinner /> : <Upload className="size-5" aria-hidden="true" />}
       </span>
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-sm font-medium" aria-live="polite">
           {uploading
             ? batch && batch.total > 1
               ? `Uploading ${batch.current} of ${batch.total} documents`
               : `Uploading ${uploading}…`
-            : 'Drop files here, or'}
+            : 'Drop files here to upload them'}
         </p>
         {uploading && batch && batch.total > 1 ? (
-          <p className="max-w-md truncate text-xs text-muted-foreground">{uploading}</p>
+          <p className="max-w-md truncate text-sm text-muted-foreground">{uploading}</p>
         ) : null}
-        {!uploading ? (
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="text-sm font-medium text-brand underline underline-offset-4 hover:text-brand/80"
-          >
-            choose files to upload
-          </button>
-        ) : null}
-        <p className="text-xs text-muted-foreground">PDF, Word, image or text. Up to 25 MB each.</p>
-        <p role="status" className="text-sm text-brand empty:hidden">
+        <p className="text-sm text-muted-foreground">PDF, Word, image or text. Up to 25 MB each.</p>
+        <p role="status" className="text-sm font-medium text-brand empty:hidden">
           {awaiting.length > 0 && !uploading
             ? `Reading ${awaiting.length === 1 ? 'your document' : `${awaiting.length} documents`}. The results will open when ready.`
             : null}
         </p>
       </div>
+      {!uploading ? (
+        <Button type="button" variant="outline" className="shrink-0" onClick={() => inputRef.current?.click()}>
+          Choose files
+        </Button>
+      ) : null}
       <input
         ref={inputRef}
         type="file"

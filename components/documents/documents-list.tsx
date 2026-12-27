@@ -57,10 +57,12 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
               </span>
               {d.status === 'running' ? <ReadingProgress progress={liveProgress(d)} documentName={d.name} className="mt-2 max-w-md" /> : null}
             </span>
-            <span className="flex shrink-0 flex-col items-end gap-1">
-              <ExtractionStatusBadge status={d.status} />
+            <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
+              <span className="sm:order-2 sm:flex sm:w-16 sm:justify-end">
+                <ExtractionStatusBadge status={d.status} />
+              </span>
               {d.status === 'done' ? (
-                <span className="flex flex-wrap items-center justify-end gap-x-2 text-sm text-muted-foreground">
+                <span className="flex flex-wrap items-center justify-end gap-x-2 text-sm text-muted-foreground sm:order-1">
                   {d.extractedCount !== null ? <span>{d.extractedCount.toLocaleString('en-GB')} sections</span> : null}
                   {d.toCheck !== null ? (
                     d.toCheck > 0 ? (
