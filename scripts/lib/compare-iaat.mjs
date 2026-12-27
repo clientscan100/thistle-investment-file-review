@@ -45,18 +45,53 @@ function describeGot(a) {
   return a.status === 'conflict' ? `conflict ${(a.candidates ?? []).map((c) => c.value).join(' vs ')}` : `${show(a.value)} [${a.status}]`
 }
 
-// The model sometimes names a product by its owner ("...-sipp" one run, "...-sipp-david" the next).
-// Product answers are keyed field@product-slug, so accept the slug followed by an owner suffix.
-function findAnswer(answers, id) {
+// Product answers are keyed field@product-slug, but the model invents the slug ("ferncastle-isa-david"
+// one run, "ferncastle-stocks-and-shares-isa-david" the next). So products are matched by what they
+// are (product type + owner), never by the slug the model happened to choose.
+const productSlugs = (keys) => [...new Set(keys.filter((k) => k.includes('@')).map((k) => k.split('@')[1]))]
+
+function matchProducts(answers, expectedFields) {
+  const answerSlugs = productSlugs(Object.keys(answers))
+  const valueOf = (slug) => ({
+    type: text(answers[`p_type@${slug}`]?.value),
+    owner: text(answers[`p_owner@${slug}`]?.value),
+    lump: answers[`p_lump@${slug}`]?.value,
+  })
+  const taken = new Set()
+  const map = new Map()
+  const slugsInKey = productSlugs(Object.keys(expectedFields))
+  // Exact slug matches first, so a correctly named product is never handed to another one.
+  for (const slug of slugsInKey) if (answerSlugs.includes(slug)) (map.set(slug, slug), taken.add(slug))
+  for (const slug of slugsInKey) {
+    if (map.has(slug)) continue
+    const wantType = text(expectedFields[`p_type@${slug}`]?.equals)
+    const wantOwner = text(expectedFields[`p_owner@${slug}`]?.equals)
+    const wantLump = expectedFields[`p_lump@${slug}`]?.equals
+    const free = answerSlugs.filter((s) => !taken.has(s))
+    const sameKind = free.filter((s) => valueOf(s).type === wantType && valueOf(s).owner === wantOwner)
+    const sameKindAndLump = sameKind.filter((s) => typeof wantLump === 'number' && sameNumber(valueOf(s).lump, wantLump))
+    const pick = sameKind.length === 1 ? sameKind[0] : sameKindAndLump.length === 1 ? sameKindAndLump[0] : undefined
+    if (pick) (map.set(slug, pick), taken.add(pick))
+  }
+  return map
+}
+
+// Last resort when a product could not be matched by content: the model sometimes names a product by
+// its owner ("...-sipp" one run, "...-sipp-david" the next), so accept the slug followed by a suffix.
+function findAnswer(answers, id, productMap) {
   if (answers[id]) return answers[id]
   if (!id.includes('@')) return undefined
+  const [field, slug] = id.split('@')
+  const matched = productMap.get(slug)
+  if (matched && answers[`${field}@${matched}`]) return answers[`${field}@${matched}`]
   const suffixed = Object.keys(answers).find((k) => k.startsWith(`${id}-`))
   return suffixed ? answers[suffixed] : undefined
 }
 
 export function compare(answers, expectedFields, baselineMatched = []) {
+  const productMap = matchProducts(answers, expectedFields)
   const rows = Object.entries(expectedFields).map(([id, expected]) => {
-    const answer = findAnswer(answers, id)
+    const answer = findAnswer(answers, id, productMap)
     return { id, trap: expected.trap, outcome: judge(expected, answer), expected: describeExpected(expected), got: describeGot(answer) }
   })
   const totals = { [MATCH]: 0, [MISMATCH]: 0, [NOT_FOUND]: 0 }
