@@ -8,7 +8,7 @@ import { ProjectFormDialog } from '@/components/cases/project-form-dialog'
 import { ClientFormDialog } from '@/components/clients/client-form-dialog'
 import { DeleteClientButton } from '@/components/clients/delete-client-button'
 import { isManager, requireMember } from '@/lib/auth/session'
-import { formatDate } from '@/lib/format'
+import { getFormatters } from '@/lib/auth/profile'
 
 export const metadata = { title: 'Client' }
 
@@ -55,7 +55,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const details: { label: string; value: React.ReactNode }[] = [
     { label: 'Client reference number', value: client.reference },
     { label: 'Company number', value: client.company_number },
-    { label: 'Client since', value: formatDate(client.created_at) },
+    { label: 'Client since', value: (await getFormatters()).formatDate(client.created_at) },
     {
       label: 'Registered address',
       value: client.registered_address ? <span className="whitespace-pre-line">{client.registered_address}</span> : null,

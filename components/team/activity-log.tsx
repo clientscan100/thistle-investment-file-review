@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime } from '@/lib/format'
+import { getFormatters } from '@/lib/auth/profile'
 
 type Entry = {
   id: number
@@ -25,8 +25,9 @@ function describe(e: Entry) {
   return EVENT_LABELS[e.eventType]?.(e) ?? e.eventType.replace(/[._]/g, ' ')
 }
 
-export function ActivityLog({ entries }: { entries: Entry[] }) {
+export async function ActivityLog({ entries }: { entries: Entry[] }) {
   if (!entries.length) return null
+  const { formatDate, formatDateTime } = await getFormatters()
 
   const days = new Map<string, Entry[]>()
   for (const e of entries) {

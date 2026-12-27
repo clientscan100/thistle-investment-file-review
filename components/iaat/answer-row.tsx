@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { formatDateTime } from '@/lib/format'
+import { DateText } from '@/components/app/date-text'
 import { formatSource, perText, reviewIsOutdated, type Basis, type Evidence, type SheetItem } from '@/lib/iaat/types'
 import { ageOn, displayValue } from '@/lib/iaat/values'
 import { cn } from '@/lib/utils'
@@ -71,7 +71,7 @@ export function AnswerRow({
         {review ? (
           <span className={cn('inline-flex items-center gap-1 text-xs', outdated ? 'text-warning-foreground' : 'text-muted-foreground')}>
             <Check className="size-3.5" aria-hidden="true" />
-            {review.decision === 'accepted' ? 'Accepted' : 'Changed'} by {review.reviewer ?? 'a former user'}, {formatDateTime(review.reviewedAt)}
+            {review.decision === 'accepted' ? 'Accepted' : 'Changed'} by {review.reviewer ?? 'a former user'}, <DateText value={review.reviewedAt} time />
           </span>
         ) : answer ? (
           <StatusBadge status={answer.status} />

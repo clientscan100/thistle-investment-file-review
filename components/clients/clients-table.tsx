@@ -3,7 +3,7 @@ import { Building2, FolderOpen, Layers } from 'lucide-react'
 import { SearchForm } from '@/components/app/search-form'
 import { ClickableRow } from '@/components/app/clickable-row'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { formatDate } from '@/lib/format'
+import { DateText } from '@/components/app/date-text'
 
 export type ClientRow = {
   id: string
@@ -78,7 +78,7 @@ export function ClientsTable({ clients, initialQuery }: { clients: ClientRow[]; 
                       {c.caseCount}
                     </span>
                   </td>
-                  <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">{formatDate(c.updatedAt)}</td>
+                  <td className="hidden px-4 py-3 text-muted-foreground md:table-cell"><DateText value={c.updatedAt} /></td>
                 </ClickableRow>
               ))}
             </tbody>

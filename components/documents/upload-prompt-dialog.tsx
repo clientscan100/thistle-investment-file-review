@@ -10,7 +10,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { formatBytes, formatDate } from '@/lib/format'
+import { DateText } from '@/components/app/date-text'
+import { formatBytes } from '@/lib/format'
 
 export type UploadPrompt =
   | { kind: 'duplicate'; fileName: string; fileSize: number; existingSize: number; existingDate: string }
@@ -38,7 +39,7 @@ export function UploadPromptDialog({
                 <div className="flex min-w-0 flex-col gap-3 leading-relaxed">
                   <p className="font-medium text-foreground wrap-anywhere">{prompt.fileName}</p>
                   <p>
-                    The existing file was uploaded on {formatDate(prompt.existingDate)} ({formatBytes(prompt.existingSize)}). The one
+                    The existing file was uploaded on <DateText value={prompt.existingDate} /> ({formatBytes(prompt.existingSize)}). The one
                     you are adding is {formatBytes(prompt.fileSize)}.
                   </p>
                   <p>

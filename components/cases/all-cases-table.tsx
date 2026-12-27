@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { FolderOpen } from 'lucide-react'
 import { ClickableRow } from '@/components/app/clickable-row'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { formatDate } from '@/lib/format'
+import { DateText } from '@/components/app/date-text'
 
 export type AllCasesRow = {
   id: string
@@ -67,7 +67,7 @@ export function AllCasesTable({ cases, searching }: { cases: AllCasesRow[]; sear
               </td>
               <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">{c.projectRef ?? '—'}</td>
               <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">{c.documentCount}</td>
-              <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">{formatDate(c.createdAt)}</td>
+              <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell"><DateText value={c.createdAt} /></td>
             </ClickableRow>
           ))}
         </tbody>

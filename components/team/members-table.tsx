@@ -18,7 +18,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { changeMemberRole, removeMember } from '@/app/actions/firm'
-import { formatDate } from '@/lib/format'
+import { DateText } from '@/components/app/date-text'
 
 type Role = 'owner' | 'admin' | 'member'
 
@@ -26,6 +26,9 @@ export type MemberRow = {
   userId: string
   name: string | null
   email: string | null
+  jobTitle: string | null
+  phone: string | null
+  registration: string | null
   role: Role
   joinedAt: string
 }
@@ -77,6 +80,13 @@ function MemberRowView({ member, isSelf, currentRole }: { member: MemberRow; isS
             {isSelf ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">(you)</span> : null}
           </span>
           {member.name && member.email ? <span className="text-xs text-muted-foreground">{member.email}</span> : null}
+          {[member.jobTitle, member.phone, member.registration ? `Reg. ${member.registration}` : null].filter(Boolean).length ? (
+            <span className="text-xs text-muted-foreground">
+              {[member.jobTitle, member.phone, member.registration ? `Reg. ${member.registration}` : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          ) : null}
         </div>
       </td>
       <td className="px-4 py-3">
@@ -105,7 +115,7 @@ function MemberRowView({ member, isSelf, currentRole }: { member: MemberRow; isS
           <Badge variant={member.role === 'owner' ? 'default' : 'secondary'}>{ROLE_LABEL[member.role]}</Badge>
         )}
       </td>
-      <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">{formatDate(member.joinedAt)}</td>
+      <td className="hidden px-4 py-3 text-muted-foreground md:table-cell"><DateText value={member.joinedAt} /></td>
       <td className="px-4 py-3 text-right">
         {canRemove ? (
           <AlertDialog>

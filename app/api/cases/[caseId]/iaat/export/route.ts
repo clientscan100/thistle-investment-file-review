@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getMembership, getRequestUser } from '@/lib/auth/session'
-import { formatDateTime } from '@/lib/format'
+import { getFormatters } from '@/lib/auth/profile'
 import { loadExtraction, loadReviews } from '@/lib/iaat/load'
 import { buildWorkbook } from '@/lib/iaat/workbook'
 
@@ -29,7 +29,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ caseId:
     reviews,
     caseRef: kase.case_ref,
     projectRef: project?.project_ref ?? null,
-    filledAt: formatDateTime(extraction.finishedAt),
+    filledAt: (await getFormatters()).formatDateTime(extraction.finishedAt),
     reviewer: profile?.full_name || profile?.email || user.email || null,
     reviewedOn: new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London' }).format(new Date()),
   })

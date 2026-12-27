@@ -44,14 +44,29 @@ export default async function TeamPage() {
     ]),
   )
   const { data: profiles } = ids.length
-    ? await supabase.from('profiles').select('id, email, full_name').in('id', ids)
-    : { data: [] as { id: string; email: string | null; full_name: string | null }[] }
+    ? await supabase
+        .from('profiles')
+        .select('id, email, full_name, job_title, phone, professional_registration')
+        .in('id', ids)
+    : {
+        data: [] as {
+          id: string
+          email: string | null
+          full_name: string | null
+          job_title: string | null
+          phone: string | null
+          professional_registration: string | null
+        }[],
+      }
   const byId = new Map((profiles ?? []).map((p) => [p.id, p]))
 
   const members: MemberRow[] = (memberships ?? []).map((m) => ({
     userId: m.user_id,
     name: byId.get(m.user_id)?.full_name ?? null,
     email: byId.get(m.user_id)?.email ?? null,
+    jobTitle: byId.get(m.user_id)?.job_title ?? null,
+    phone: byId.get(m.user_id)?.phone ?? null,
+    registration: byId.get(m.user_id)?.professional_registration ?? null,
     role: m.role as MemberRole,
     joinedAt: m.created_at,
   }))

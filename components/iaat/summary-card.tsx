@@ -9,7 +9,7 @@ import { Sources } from '@/components/iaat/answer-row'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { formatDateTime } from '@/lib/format'
+import { DateText } from '@/components/app/date-text'
 import { linesToText, type SheetSummary } from '@/lib/iaat/summary-sheet'
 import type { Evidence } from '@/lib/iaat/types'
 import { cn } from '@/lib/utils'
@@ -58,7 +58,7 @@ export function SummaryCard({
           {review ? (
             <span className={cn('inline-flex items-center gap-1 text-xs', outdated ? 'text-warning-foreground' : 'text-muted-foreground')}>
               <Check className="size-3.5" aria-hidden="true" />
-              {review.decision === 'accepted' ? 'Accepted' : 'Changed'} by {review.reviewer ?? 'a former user'}, {formatDateTime(review.reviewedAt)}
+              {review.decision === 'accepted' ? 'Accepted' : 'Changed'} by {review.reviewer ?? 'a former user'}, <DateText value={review.reviewedAt} time />
             </span>
           ) : null}
         </div>
