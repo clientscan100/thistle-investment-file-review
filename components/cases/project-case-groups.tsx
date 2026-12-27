@@ -63,7 +63,7 @@ export function ProjectCaseGroups({
             </div>
             {projectCases.length ? (
               <div className="overflow-hidden rounded-lg border border-border bg-card sm:ml-13">
-                <CasesList clientId={clientId} cases={projectCases} />
+                <CasesList clientId={clientId} cases={projectCases} projects={projects} />
               </div>
             ) : (
               <p className="rounded-lg border border-dashed border-brand/20 px-4 py-4 text-sm text-muted-foreground sm:ml-13">
@@ -83,7 +83,7 @@ export function ProjectCaseGroups({
             <span className="text-xs text-muted-foreground">{caseCountLabel(ungrouped.length)}</span>
           </div>
           <div className="overflow-hidden rounded-lg border border-border bg-card">
-            <CasesList clientId={clientId} cases={ungrouped} />
+            <CasesList clientId={clientId} cases={ungrouped} projects={projects} />
           </div>
         </section>
       ) : null}
