@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { squash } from '@/lib/documents/verify'
 import { ask, QuoteSchema, type AskContext } from '@/lib/iaat/ask'
 import { locateQuote, type SourceDocument } from '@/lib/iaat/sources'
-import type { Evidence, Product, Summary, SummaryGroup, SummaryPoint } from '@/lib/iaat/types'
+import type { Answer, Evidence, Product, Summary, SummaryGroup, SummaryPoint } from '@/lib/iaat/types'
 
 const PointSchema = z.object({
   text: z.string().describe('One plain sentence that says what the report says'),
@@ -51,6 +51,32 @@ function figuresAreQuoted(text: string, evidence: Evidence[]) {
 }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
+
+const wholePounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 })
+const exactPounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' })
+
+/**
+ * The total initial charge is often a sum of parts the report gives per product, so the model that writes the summary
+ * tends to leave it out. It is taken from the checked "Initial advice charge (£)" answer instead, with that answer's quotes
+ * from the Suitability Report as its source. Nothing is added when the summary already states the figure.
+ */
+export function addTotalInitialCharge(summary: Summary, answer: Answer | undefined, documents: SourceDocument[]): Summary {
+  if (summary.status !== 'found' || !answer || answer.value === null) return summary
+  if (answer.status !== 'found' && answer.status !== 'worked_out') return summary
+  const amount = Number(answer.value)
+  if (!Number.isFinite(amount) || amount <= 0) return summary
+
+  const points = [...summary.overview, ...summary.products.flatMap((g) => g.points), ...summary.other]
+  if (points.some((p) => figures(p.text).some((f) => Number(f) === amount))) return summary
+
+  const reports = new Set(documents.filter((d) => d.type === 'suitability_report').map((d) => d.id))
+  const evidence = (answer.candidates[0]?.evidence ?? []).filter((e) => reports.has(e.documentId))
+  if (!evidence.length) return summary
+
+  const shown = (Number.isInteger(amount) ? wholePounds : exactPounds).format(amount)
+  const lead = answer.status === 'worked_out' ? 'The initial advice charges in the report add up to' : 'The report gives the total initial advice charge as'
+  return { ...summary, other: [{ text: `${lead} ${shown}.`, evidence }, ...summary.other] }
+}
 
 export function resolveSummary(raw: RawSummary, documents: SourceDocument[], products: Product[]): Summary {
   const reports = new Set(documents.filter((d) => d.type === 'suitability_report').map((d) => d.id))

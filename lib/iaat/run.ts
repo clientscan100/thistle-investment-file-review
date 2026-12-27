@@ -10,7 +10,7 @@ import { askExpenditure, resolveExpenditure, type RawExpenditure } from '@/lib/i
 import { askObjectives, resolveObjectives, type RawObjectives } from '@/lib/iaat/objectives'
 import { applyInsistentRule, applyKycRule, applyMeetingNoteRule, applyRiskToolRule, crossCheck, markNotNeeded, partnerNotNeeded, resolveAnswer } from '@/lib/iaat/resolve'
 import { documentsForPrompt, locateQuote, prepareDocuments, type StoredDocument } from '@/lib/iaat/sources'
-import { askSummary, noSummary, resolveSummary, type RawSummary } from '@/lib/iaat/summary'
+import { addTotalInitialCharge, askSummary, noSummary, resolveSummary, type RawSummary } from '@/lib/iaat/summary'
 import type { Answer, IaatResult, Product, SheetProgress, Summary } from '@/lib/iaat/types'
 
 /** About 200,000 tokens, which leaves room for the questions and answers. */
@@ -167,7 +167,7 @@ export async function fillSheet(
   let summary: Summary
   if (!hasReport) summary = noSummary('There is no Suitability Report in this case, so no summary was written.')
   else if (summaryFailed || !summaryRaw) summary = noSummary('The summary could not be written. Fill the sheet in again to try again.')
-  else summary = resolveSummary(summaryRaw, documents, shown)
+  else summary = addTotalInitialCharge(resolveSummary(summaryRaw, documents, shown), answers.initial_pounds, documents)
 
   return {
     version: 1,
