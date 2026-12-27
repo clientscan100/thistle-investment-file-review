@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { Hint } from '@/components/iaat/hint'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -114,10 +115,12 @@ export function DocumentSetup({
         </p>
       ) : null}
       <div>
-        <Button onClick={start} disabled={starting || !used.length}>
-          {starting ? <Spinner /> : null}
-          {submitLabel}
-        </Button>
+        <Hint label="Read the ticked documents and fill in the sheet. This takes a few minutes.">
+          <Button onClick={start} disabled={starting || !used.length}>
+            {starting ? <Spinner /> : null}
+            {submitLabel}
+          </Button>
+        </Hint>
       </div>
     </div>
   )

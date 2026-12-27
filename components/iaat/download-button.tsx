@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Hint } from '@/components/iaat/hint'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 
@@ -75,16 +76,18 @@ export function DownloadButton({
 
   return (
     <>
-      <Button
-        variant={variant}
-        className={className}
-        onClick={() => (unchecked > 0 ? setConfirming(true) : void download())}
-        disabled={pending}
-        aria-busy={pending}
-      >
-        {pending ? <Spinner className="size-4" /> : <Download aria-hidden="true" />}
-        Download Excel
-      </Button>
+      <Hint label="Download the filled-in IAAT as an Excel file. Answers you have not checked are included as FileTrace found them.">
+        <Button
+          variant={variant}
+          className={className}
+          onClick={() => (unchecked > 0 ? setConfirming(true) : void download())}
+          disabled={pending}
+          aria-busy={pending}
+        >
+          {pending ? <Spinner className="size-4" /> : <Download aria-hidden="true" />}
+          Download Excel
+        </Button>
+      </Hint>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>

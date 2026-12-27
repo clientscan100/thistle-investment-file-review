@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { DocumentSetup, type SetupDocument } from '@/components/iaat/document-setup'
+import { Hint } from '@/components/iaat/hint'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
@@ -10,12 +11,14 @@ export function FillAgainButton({ caseId, documents }: { caseId: string; documen
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          <RefreshCw aria-hidden="true" />
-          Generate again
-        </Button>
-      </DialogTrigger>
+      <Hint label="Read the documents again and refresh the answers. Your decisions are kept.">
+        <DialogTrigger asChild>
+          <Button variant="outline">
+            <RefreshCw aria-hidden="true" />
+            Generate again
+          </Button>
+        </DialogTrigger>
+      </Hint>
       <DialogContent className="max-h-[90dvh] overflow-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Generate again</DialogTitle>

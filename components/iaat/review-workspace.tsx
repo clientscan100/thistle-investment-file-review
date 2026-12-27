@@ -20,6 +20,7 @@ import { AddProductButton, ExistingProductControls, RemovedProducts, RemoveProdu
 import { SourcePanel } from '@/components/iaat/source-panel'
 import { SummaryCard } from '@/components/iaat/summary-card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Hint } from '@/components/iaat/hint'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { existingId, existingSlotOf, MAX_PRODUCTS, SECTION_TITLE, type SectionId } from '@/lib/iaat/fields'
 import { buildSummary } from '@/lib/iaat/summary-sheet'
@@ -324,10 +325,14 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
                     {(() => {
                       const keys = (groups.find((x) => x.id === g.id) ?? g).items.filter(isCleanlyFound).map((i) => i.key)
                       return keys.length > 0 ? (
-                        <Button variant="outline" size="sm" onClick={() => setBulk({ title: g.title, keys })}>
-                          <CheckCheck aria-hidden="true" />
-                          Accept {keys.length} found<span className="sr-only"> in {g.title}</span>
-                        </Button>
+                        <Hint
+                          label={`Accept the ${keys.length} ${keys.length === 1 ? 'answer' : 'answers'} here that were found in one place with no warnings. You will be asked to confirm first.`}
+                        >
+                          <Button variant="outline" size="sm" onClick={() => setBulk({ title: g.title, keys })}>
+                            <CheckCheck aria-hidden="true" />
+                            Accept {keys.length} found<span className="sr-only"> in {g.title}</span>
+                          </Button>
+                        </Hint>
                       ) : null
                     })()}
                     {g.productId ? <RemoveProductButton caseId={caseId} productId={g.productId} name={g.title} /> : null}
