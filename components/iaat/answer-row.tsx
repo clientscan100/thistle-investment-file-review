@@ -5,6 +5,7 @@ import { Check, FileText, Pencil, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { ActionResult } from '@/app/actions/firm'
 import { decideAnswer, undoDecision } from '@/app/actions/iaat'
+import { Hint } from '@/components/iaat/hint'
 import { StatusBadge } from '@/components/iaat/status-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -109,9 +110,11 @@ export function AnswerRow({
                     <span className="text-sm font-medium">{show(c.value)}</span>
                     <Sources evidence={c.evidence} selected={selected} fileNames={fileNames} onShowSource={onShowSource} />
                     {review ? null : (
-                      <Button size="sm" variant="outline" className="ml-auto" disabled={pending} onClick={() => accept(c.value)}>
-                        Use this<span className="sr-only"> answer: {show(c.value)}</span>
-                      </Button>
+                      <Hint label="Use this answer instead of the one FileTrace picked.">
+                        <Button size="sm" variant="outline" className="ml-auto" disabled={pending} onClick={() => accept(c.value)}>
+                          Use this<span className="sr-only"> answer: {show(c.value)}</span>
+                        </Button>
+                      </Hint>
                     )}
                   </li>
                 ))}
@@ -129,26 +132,42 @@ export function AnswerRow({
 
           <div className="flex flex-wrap gap-2">
             {review && !outdated ? null : (
-              <Button size="sm" disabled={pending} onClick={() => accept(answer?.value ?? null)}>
-                <Check aria-hidden="true" />
-                {answer?.value ? (outdated ? 'Use the new answer' : 'Accept') : 'Leave blank'}
-                <span className="sr-only">: {field.label}</span>
-              </Button>
+              <Hint
+                label={
+                  answer?.value
+                    ? outdated
+                      ? 'Replace your earlier decision with what the documents say now.'
+                      : 'Confirm this answer is correct. It goes in the Excel sheet as shown.'
+                    : 'Confirm this answer should be left blank in the Excel sheet.'
+                }
+              >
+                <Button size="sm" disabled={pending} onClick={() => accept(answer?.value ?? null)}>
+                  <Check aria-hidden="true" />
+                  {answer?.value ? (outdated ? 'Use the new answer' : 'Accept') : 'Leave blank'}
+                  <span className="sr-only">: {field.label}</span>
+                </Button>
+              </Hint>
             )}
             {outdated ? (
-              <Button size="sm" variant="outline" disabled={pending} onClick={() => accept(item.value)}>
-                Keep my answer<span className="sr-only">: {field.label}</span>
-              </Button>
+              <Hint label="Keep what you decided before, even though the documents now say something different.">
+                <Button size="sm" variant="outline" disabled={pending} onClick={() => accept(item.value)}>
+                  Keep my answer<span className="sr-only">: {field.label}</span>
+                </Button>
+              </Hint>
             ) : null}
-            <Button size="sm" variant="outline" disabled={pending} onClick={() => setEditing(true)}>
-              <Pencil aria-hidden="true" />
-              Change<span className="sr-only">: {field.label}</span>
-            </Button>
-            {review ? (
-              <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => undoDecision(caseId, item.key), true)}>
-                <Undo2 aria-hidden="true" />
-                Undo<span className="sr-only"> decision: {field.label}</span>
+            <Hint label="Type your own answer instead.">
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => setEditing(true)}>
+                <Pencil aria-hidden="true" />
+                Change<span className="sr-only">: {field.label}</span>
               </Button>
+            </Hint>
+            {review ? (
+              <Hint label="Remove your decision so this answer needs checking again.">
+                <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => undoDecision(caseId, item.key), true)}>
+                  <Undo2 aria-hidden="true" />
+                  Undo<span className="sr-only"> decision: {field.label}</span>
+                </Button>
+              </Hint>
             ) : null}
           </div>
         </>
@@ -289,12 +308,16 @@ function AnswerEditor({
         </p>
       ) : null}
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={pending}>
-          Save
-        </Button>
-        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={onCancel}>
-          Cancel
-        </Button>
+        <Hint label="Save your answer. It goes in the Excel sheet as you typed it.">
+          <Button type="submit" size="sm" disabled={pending}>
+            Save
+          </Button>
+        </Hint>
+        <Hint label="Close without saving. The answer stays as it was.">
+          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={onCancel}>
+            Cancel
+          </Button>
+        </Hint>
       </div>
     </form>
   )

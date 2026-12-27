@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import type { ActionResult } from '@/app/actions/firm'
 import { decideSummary, undoSummaryDecision } from '@/app/actions/iaat'
 import { Sources } from '@/components/iaat/answer-row'
+import { Hint } from '@/components/iaat/hint'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -83,12 +84,16 @@ export function SummaryCard({
               {'Start each sentence with a dash. A line without a dash is a heading. Words you write yourself have no source in the Excel sheet.'}
             </p>
             <div className="flex gap-2">
-              <Button type="submit" size="sm" disabled={pending}>
-                Save
-              </Button>
-              <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setEditing(false)}>
-                Cancel
-              </Button>
+              <Hint label="Save your summary. It goes in the Excel sheet as you wrote it.">
+                <Button type="submit" size="sm" disabled={pending}>
+                  Save
+                </Button>
+              </Hint>
+              <Hint label="Close without saving. The summary stays as it was.">
+                <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setEditing(false)}>
+                  Cancel
+                </Button>
+              </Hint>
             </div>
           </form>
         ) : (
@@ -123,34 +128,48 @@ export function SummaryCard({
 
             <div className="flex flex-wrap gap-2">
               {review && !outdated ? null : (
-                <Button size="sm" disabled={pending} onClick={() => run(() => decideSummary(caseId, null))}>
-                  <Check aria-hidden="true" />
-                  {outdated ? 'Use the new summary' : 'Accept'}
-                  <span className="sr-only">: recommendation summary</span>
-                </Button>
+                <Hint
+                  label={
+                    outdated
+                      ? 'Replace your earlier decision with the summary the documents now give.'
+                      : 'Confirm this summary is correct. It goes in the Excel sheet as written.'
+                  }
+                >
+                  <Button size="sm" disabled={pending} onClick={() => run(() => decideSummary(caseId, null))}>
+                    <Check aria-hidden="true" />
+                    {outdated ? 'Use the new summary' : 'Accept'}
+                    <span className="sr-only">: recommendation summary</span>
+                  </Button>
+                </Hint>
               )}
               {outdated && ownWords ? (
-                <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => decideSummary(caseId, review?.value ?? ''))}>
-                  Keep my wording<span className="sr-only">: recommendation summary</span>
-                </Button>
+                <Hint label="Keep the summary you wrote, even though the documents now give a different one.">
+                  <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => decideSummary(caseId, review?.value ?? ''))}>
+                    Keep my wording<span className="sr-only">: recommendation summary</span>
+                  </Button>
+                </Hint>
               ) : null}
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={pending}
-                onClick={() => {
-                  setText(ownWords ? (review?.value ?? '') : linesToText(lines))
-                  setEditing(true)
-                }}
-              >
-                <Pencil aria-hidden="true" />
-                Change<span className="sr-only">: recommendation summary</span>
-              </Button>
-              {review ? (
-                <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => undoSummaryDecision(caseId))}>
-                  <Undo2 aria-hidden="true" />
-                  Undo<span className="sr-only"> decision: recommendation summary</span>
+              <Hint label="Edit the summary yourself.">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => {
+                    setText(ownWords ? (review?.value ?? '') : linesToText(lines))
+                    setEditing(true)
+                  }}
+                >
+                  <Pencil aria-hidden="true" />
+                  Change<span className="sr-only">: recommendation summary</span>
                 </Button>
+              </Hint>
+              {review ? (
+                <Hint label="Remove your decision so the summary needs checking again.">
+                  <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => undoSummaryDecision(caseId))}>
+                    <Undo2 aria-hidden="true" />
+                    Undo<span className="sr-only"> decision: recommendation summary</span>
+                  </Button>
+                </Hint>
               ) : null}
             </div>
           </>

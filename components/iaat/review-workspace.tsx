@@ -20,18 +20,30 @@ import { AddProductButton, ExistingProductControls, RemovedProducts, RemoveProdu
 import { SourcePanel } from '@/components/iaat/source-panel'
 import { SummaryCard } from '@/components/iaat/summary-card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Hint } from '@/components/iaat/hint'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { existingId, existingSlotOf, MAX_PRODUCTS, SECTION_TITLE, type SectionId } from '@/lib/iaat/fields'
 import { buildSummary } from '@/lib/iaat/summary-sheet'
 import { basisOf, buildSheet, productReviewKey, removedExistingSlots, type Evidence, type IaatResult, type Review, type SheetItem } from '@/lib/iaat/types'
 import { displayValue } from '@/lib/iaat/values'
 import { cn } from '@/lib/utils'
 
-type Filter = 'decide' | 'unchecked' | 'all' | 'notneeded'
+/** decide + ready + checked always add up to all. Not needed is counted separately. */
+type Filter = 'decide' | 'ready' | 'checked' | 'all' | 'notneeded'
+
+const FILTER_LABEL: Record<Filter, string> = {
+  decide: 'Needs your decision',
+  ready: 'Ready to check',
+  checked: 'Checked',
+  all: 'All answers',
+  notneeded: 'Not needed',
+}
 
 const FILTER_HINT: Record<Filter, string> = {
-  decide: 'Conflicts, gaps and answers with a warning. Each one needs you to choose or confirm.',
-  unchecked: 'Everything not yet accepted or changed. This includes the answers that need a decision.',
-  all: 'Every answer that applies to this case, checked or not.',
+  decide: 'Conflicts, missing answers and anything with a warning. Each one needs you to choose or confirm.',
+  ready: 'Found in the documents with no warnings. Look at the source, then accept or change.',
+  checked: 'Answers you have accepted or changed.',
+  all: 'Every answer that applies to this case: needs your decision, ready to check and checked added together.',
   notneeded: 'Left blank on purpose, for example because the advice is for one person or there is no mortgage.',
 }
 
@@ -67,6 +79,10 @@ function sourceOf(item: SheetItem): Evidence | null {
 
 const isUnchecked = (i: SheetItem) => !i.review && i.answer?.status !== 'not_needed'
 const isCountable = (i: SheetItem) => i.answer?.status !== 'not_needed'
+/** Every answer that applies falls into exactly one of these three. A decision made on an answer that has since changed goes back to "decide". */
+const isToDecide = (i: SheetItem) => isCountable(i) && i.needsDecision
+const isReady = (i: SheetItem) => isCountable(i) && !i.review && !i.needsDecision
+const isChecked = (i: SheetItem) => isCountable(i) && Boolean(i.review) && !i.needsDecision
 /** Found cleanly: one answer, no warnings, not yet decided. Mirrors the server's check. */
 const isCleanlyFound = (i: SheetItem) =>
   !i.review &&
@@ -89,15 +105,29 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
   const summaryState = useMemo(() => buildSummary(result, reviews), [result, reviews])
   const summaryFound = summaryState.summary?.status === 'found'
   const items = groups.flatMap((g) => g.items)
+  const summaryReady = summaryFound && !summaryState.review && !summaryState.needsDecision
+  const summaryChecked = summaryFound && Boolean(summaryState.review) && !summaryState.needsDecision
+  const toDecide = items.filter(isToDecide).length + (summaryState.needsDecision ? 1 : 0)
+  const toCheck = items.filter(isReady).length + (summaryReady ? 1 : 0)
+  const done = items.filter(isChecked).length + (summaryChecked ? 1 : 0)
   const counts: Record<Filter, number> = {
-    decide: items.filter((i) => i.needsDecision).length + (summaryState.needsDecision ? 1 : 0),
-    unchecked: items.filter(isUnchecked).length + (summaryFound && !summaryState.review ? 1 : 0),
-    all: items.filter(isCountable).length + (summaryFound ? 1 : 0),
+    decide: toDecide,
+    ready: toCheck,
+    checked: done,
+    all: toDecide + toCheck + done,
     notneeded: items.filter((i) => !isCountable(i)).length,
   }
-  const [filter, setFilter] = useState<Filter>(counts.decide ? 'decide' : 'all')
+  const [filter, setFilter] = useState<Filter>(counts.decide ? 'decide' : counts.ready ? 'ready' : 'all')
   const shows = (i: SheetItem) =>
-    filter === 'decide' ? i.needsDecision : filter === 'unchecked' ? isUnchecked(i) : filter === 'notneeded' ? !isCountable(i) : isCountable(i)
+    filter === 'decide'
+      ? isToDecide(i)
+      : filter === 'ready'
+        ? isReady(i)
+        : filter === 'checked'
+          ? isChecked(i)
+          : filter === 'notneeded'
+            ? !isCountable(i)
+            : isCountable(i)
   const visible = groups.map((g) => ({ ...g, items: g.items.filter(shows) }))
 
   const fileNames = useMemo(() => new Map(result.documents.map((d) => [d.id, d.name])), [result.documents])
@@ -145,12 +175,12 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
     document.getElementById(`group-${id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }
 
-  const checkedTotal = items.filter((i) => isCountable(i) && i.review).length + (summaryFound && summaryState.review ? 1 : 0)
-  const checkableTotal = items.filter(isCountable).length + (summaryFound ? 1 : 0)
+  const checkedTotal = counts.checked
+  const checkableTotal = counts.all
   const percent = checkableTotal === 0 ? 100 : Math.round((checkedTotal / checkableTotal) * 100)
   const sectionStats = (g: Group) => {
     const countable = g.items.filter(isCountable)
-    return { done: countable.filter((i) => i.review).length, total: countable.length }
+    return { done: countable.filter(isChecked).length, total: countable.length }
   }
 
   const adviceDate = items.find((i) => i.key === 'advice_date')?.value ?? null
@@ -158,11 +188,13 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
   const showSummary =
     filter === 'decide'
       ? summaryState.needsDecision
-      : filter === 'unchecked'
-        ? summaryFound && !summaryState.review
-        : filter === 'notneeded'
-          ? false
-          : true
+      : filter === 'ready'
+        ? summaryReady
+        : filter === 'checked'
+          ? summaryChecked
+          : filter === 'notneeded'
+            ? false
+            : true
   const hasRows = visible.some((g) => g.items.length) || showSummary
   const removedSlots = removedExistingSlots(reviews)
   const existingSlots = useMemo(() => {
@@ -175,12 +207,33 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
     return Array.from(names, ([slot, name]) => ({ slot, name: name || 'product' })).sort((a, b) => a.slot - b.slot)
   }, [groups])
 
-  const filters: { id: Filter; label: string }[] = [
-    { id: 'decide', label: 'Needs your decision' },
-    { id: 'unchecked', label: 'Not checked' },
-    { id: 'all', label: 'All answers' },
-    ...(counts.notneeded ? [{ id: 'notneeded' as const, label: 'Not needed' }] : []),
-  ]
+  const splitFilters: Filter[] = ['decide', 'ready', 'checked']
+  const totalFilters: Filter[] = counts.notneeded ? ['all', 'notneeded'] : ['all']
+
+  // A plain function, not a component, so the buttons keep keyboard focus when the filter changes.
+  function filterTab(id: Filter) {
+    return (
+      <Tooltip key={id}>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-pressed={filter === id}
+            onClick={() => setFilter(id)}
+            className={cn(
+              'inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+              filter === id && 'border-brand bg-brand text-brand-foreground hover:bg-brand',
+            )}
+          >
+            {FILTER_LABEL[id]}
+            <span className="tabular-nums">{counts[id]}</span>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="max-w-64">
+          {FILTER_HINT[id]}
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -225,24 +278,20 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
             </select>
           </label>
         </div>
-        <div role="group" aria-label="Which answers to show" className="flex flex-wrap gap-2">
-          {filters.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={filter === f.id}
-              onClick={() => setFilter(f.id)}
-              className={cn(
-                'inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-                filter === f.id && 'border-brand bg-brand text-brand-foreground hover:bg-brand',
-              )}
-            >
-              {f.label}
-              <span className="tabular-nums">{counts[f.id]}</span>
-            </button>
-          ))}
+        <TooltipProvider delayDuration={200}>
+          <div role="group" aria-label="Which answers to show" className="flex flex-wrap items-center gap-2">
+            {splitFilters.map(filterTab)}
+            <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-border sm:block" />
+            {totalFilters.map(filterTab)}
+          </div>
+        </TooltipProvider>
+        <div className="flex flex-col gap-0.5 text-sm text-muted-foreground">
+          <p>
+            {counts.decide} need your decision + {counts.ready} ready to check + {counts.checked} checked = {counts.all} answers.
+            {counts.notneeded ? ` ${counts.notneeded} more are not needed for this case.` : ''}
+          </p>
+          <p>{FILTER_HINT[filter]}</p>
         </div>
-        <p className="text-sm text-muted-foreground">{FILTER_HINT[filter]}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -251,9 +300,13 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
             <p className="rounded-lg border border-border bg-card px-4 py-6 text-sm">
               {filter === 'decide'
                 ? 'Nothing is waiting for your decision. Every answer should still be checked before the sheet is used.'
-                : filter === 'notneeded'
-                  ? 'Every answer applies to this case.'
-                  : 'Every answer has been checked.'}
+                : filter === 'ready'
+                  ? 'Nothing is left to check.'
+                  : filter === 'checked'
+                    ? 'You have not checked any answers yet.'
+                    : filter === 'notneeded'
+                      ? 'Every answer applies to this case.'
+                      : 'There are no answers to show.'}
             </p>
           ) : null}
           {visible.map((g) =>
@@ -272,10 +325,14 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
                     {(() => {
                       const keys = (groups.find((x) => x.id === g.id) ?? g).items.filter(isCleanlyFound).map((i) => i.key)
                       return keys.length > 0 ? (
-                        <Button variant="outline" size="sm" onClick={() => setBulk({ title: g.title, keys })}>
-                          <CheckCheck aria-hidden="true" />
-                          Accept {keys.length} found<span className="sr-only"> in {g.title}</span>
-                        </Button>
+                        <Hint
+                          label={`Accept the ${keys.length} ${keys.length === 1 ? 'answer' : 'answers'} here that were found in one place with no warnings. You will be asked to confirm first.`}
+                        >
+                          <Button variant="outline" size="sm" onClick={() => setBulk({ title: g.title, keys })}>
+                            <CheckCheck aria-hidden="true" />
+                            Accept {keys.length} found<span className="sr-only"> in {g.title}</span>
+                          </Button>
+                        </Hint>
                       ) : null
                     })()}
                     {g.productId ? <RemoveProductButton caseId={caseId} productId={g.productId} name={g.title} /> : null}
