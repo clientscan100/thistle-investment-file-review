@@ -51,6 +51,13 @@ function firstEvidence(groups: Group[]): Evidence | null {
   return null
 }
 
+/** The page an answer was read from: the one in use, else the best match. Null when nothing was found. */
+function sourceOf(item: SheetItem): Evidence | null {
+  const candidates = item.answer?.candidates ?? []
+  const current = candidates.find((c) => c.value === item.value) ?? candidates[0]
+  return current?.evidence[0] ?? null
+}
+
 const isUnchecked = (i: SheetItem) => !i.review && i.answer?.status !== 'not_needed'
 const isCountable = (i: SheetItem) => i.answer?.status !== 'not_needed'
 /** Found cleanly: one answer, no warnings, not yet decided. Mirrors the server's check. */
@@ -110,6 +117,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
     const flat = visible.flatMap((g) => g.items)
     const index = flat.findIndex((i) => i.key === key)
     const next = flat.slice(index + 1).find((i) => isUnchecked(i))
+    if (next) setSelected(sourceOf(next))
     setTimeout(() => focusAnswer(next?.key ?? null), 250)
   }
 
