@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { CheckCircle2, CircleAlert, FileX, FolderOpen, LoaderCircle } from 'lucide-react'
 import { ClickableRow } from '@/components/app/clickable-row'
 import { SortHeader, type SortDir } from '@/components/app/sort-header'
+import { CaseMoreMenu } from '@/components/cases/delete-case-button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { DateText } from '@/components/app/date-text'
 import { cn } from '@/lib/utils'
@@ -48,12 +49,15 @@ function StatusCell({ status }: { status: CaseReadStatus }) {
 export function AllCasesTable({
   cases,
   searching,
+  canDelete,
   sort,
   dir,
   params,
 }: {
   cases: AllCasesRow[]
   searching: boolean
+  /** Only owners and admins may delete a case. */
+  canDelete: boolean
   sort: CaseSortKey
   dir: SortDir
   /** Search term and status filter, kept when the column order changes. */
@@ -104,6 +108,11 @@ export function AllCasesTable({
             {header('status', 'Status')}
             {header('documents', 'Documents', 'hidden sm:table-cell')}
             {header('added', 'Added', 'hidden lg:table-cell')}
+            {canDelete ? (
+              <th scope="col" className="w-14 px-2 py-3">
+                <span className="sr-only">Actions</span>
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -126,6 +135,11 @@ export function AllCasesTable({
               <td className="px-4 py-3"><StatusCell status={c.status} /></td>
               <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">{c.documentCount}</td>
               <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell"><DateText value={c.createdAt} /></td>
+              {canDelete ? (
+                <td className="px-2 py-1.5 text-right">
+                  <CaseMoreMenu id={c.id} caseRef={c.caseRef} inList />
+                </td>
+              ) : null}
             </ClickableRow>
           ))}
         </tbody>

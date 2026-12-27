@@ -5,11 +5,28 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 /** Keeps a destructive action one step away from the everyday buttons beside it. */
-export function MoreActionsMenu({ label, deleteLabel, onDelete }: { label: string; deleteLabel: string; onDelete: () => void }) {
+export function MoreActionsMenu({
+  label,
+  deleteLabel,
+  onDelete,
+  compact = false,
+}: {
+  label: string
+  deleteLabel: string
+  onDelete: () => void
+  /** Smaller, borderless trigger for table rows. */
+  compact?: boolean
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className="size-10" aria-label={label} title={label}>
+        <Button
+          variant={compact ? 'ghost' : 'outline'}
+          size="icon"
+          className={compact ? 'size-9' : 'size-10'}
+          aria-label={label}
+          title={label}
+        >
           <MoreHorizontal aria-hidden="true" className="size-5" />
         </Button>
       </DropdownMenuTrigger>

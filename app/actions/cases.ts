@@ -131,6 +131,7 @@ export async function deleteCase(id: string, confirmation: string): Promise<Acti
     if (storageError) console.error('[cases] storage cleanup failed', storageError.message)
   }
   revalidatePath(`/dashboard/clients/${row.client_id}`)
+  revalidatePath('/dashboard/cases')
   revalidatePath('/dashboard')
   return { ok: true, data: { clientId: row.client_id } }
 }
