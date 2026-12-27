@@ -44,7 +44,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   }
   const filledAt = sheet === 'done' && sheetRow?.finished_at ? (await getFormatters()).formatDateTime(sheetRow.finished_at) : null
   const documents = (rawDocuments ?? []).map((d) => {
-    const shown = shownStatus(d.extraction_status, d.extracted_at, d.extraction_error)
+    const shown = shownStatus(d.extraction_status, d.extracted_at, d.extraction_error, d.created_at)
     return { ...d, extraction_status: shown.status, extraction_error: shown.error }
   })
   const project = projects?.find((p) => p.id === kase.project_id)
