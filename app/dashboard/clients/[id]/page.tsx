@@ -6,7 +6,7 @@ import { CaseFormDialog } from '@/components/cases/case-form-dialog'
 import { ProjectCaseGroups } from '@/components/cases/project-case-groups'
 import { ProjectFormDialog } from '@/components/cases/project-form-dialog'
 import { ClientFormDialog } from '@/components/clients/client-form-dialog'
-import { DeleteClientButton } from '@/components/clients/delete-client-button'
+import { ClientMoreMenu } from '@/components/clients/delete-client-button'
 import { isManager, requireMember } from '@/lib/auth/session'
 import { getFormatters } from '@/lib/auth/profile'
 
@@ -72,7 +72,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         actions={
           <>
             <ClientFormDialog mode="edit" initial={client} />
-            {isManager(membership.role) ? <DeleteClientButton id={client.id} name={client.legal_entity_name} /> : null}
+            {isManager(membership.role) ? <ClientMoreMenu id={client.id} name={client.legal_entity_name} /> : null}
           </>
         }
       />

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { X } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { z } from 'zod'
 import { Breadcrumbs } from '@/components/app/breadcrumbs'
 import { PageHeader } from '@/components/app/page-header'
@@ -64,7 +64,7 @@ export default async function DocumentPage({
             items={[
               { label: 'Clients', href: '/dashboard' },
               { label: client?.legal_entity_name ?? 'Client', href: `/dashboard/clients/${id}` },
-              ...(project ? [{ label: project.project_ref, href: `/dashboard/clients/${id}` }] : []),
+              ...(project ? [{ label: project.project_ref }] : []),
               { label: `Case ${kase.case_ref}`, href: caseHref },
             ]}
           />
@@ -80,10 +80,10 @@ export default async function DocumentPage({
         actions={
           <>
             <DocumentActions documentId={doc.id} clientId={id} caseId={caseId} status={status} />
-            <Button asChild>
+            <Button asChild variant="outline">
               <Link href={caseHref}>
-                <X aria-hidden="true" />
-                Close and upload more
+                <ArrowLeft aria-hidden="true" />
+                Back to case
               </Link>
             </Button>
           </>

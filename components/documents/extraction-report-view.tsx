@@ -1,9 +1,19 @@
 'use client'
 
 import { useMemo, useOptimistic, useState, useTransition } from 'react'
-import { AlertTriangle, Check, Copy, FileSearch, ImageIcon, Info, ScanText, ShieldCheck, Undo2 } from 'lucide-react'
+import { AlertTriangle, ArrowDown, Check, CheckCheck, Copy, FileSearch, ImageIcon, Info, ScanText, ShieldCheck, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { setBlocksChecked } from '@/app/actions/documents'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { InfoTip } from '@/components/common/info-tip'
@@ -66,7 +76,7 @@ export function ExtractionReportView({
   const older = isOlderPdfReading(stored)
   const [copied, setCopied] = useState(false)
   const [tab, setTab] = useState<Tab>('content')
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>(() => (blocks.some((b) => isOpenToCheck(b, storedChecks)) ? 'review' : 'all'))
   const viewer = useDocumentViewer()
   const [, startTransition] = useTransition()
 
@@ -270,7 +280,7 @@ function Stat({
         {info}
       </div>
       <p className={cn('font-serif text-4xl font-semibold tabular-nums', warn ? 'text-warning-foreground' : 'text-brand')}>{value}</p>
-      <p className={cn('text-xs text-pretty', warn ? 'text-warning-foreground' : 'text-muted-foreground')}>{hint}</p>
+      <p className={cn('text-sm text-pretty', warn ? 'text-warning-foreground' : 'text-muted-foreground')}>{hint}</p>
     </>
   )
   const frame = cn('flex flex-col gap-2 rounded-lg border p-4', warn ? 'border-warning/40 bg-warning-muted' : 'border-border bg-card')
@@ -327,37 +337,101 @@ function ContentTab({
     return filter === 'review' ? [...list].sort((a, b) => a.confidence - b.confidence) : list
   }, [blocks, checks, filter])
 
-  const filters: { id: Filter; label: string }[] = [
+  const mainFilters: { id: Filter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'review', label: 'Needs checking' },
     { id: 'checked', label: 'Checked' },
+  ]
+  const typeFilters: { id: Filter; label: string }[] = [
     { id: 'from_pdf_text', label: verificationLabel('from_pdf_text', method) },
     { id: 'mismatch', label: verificationLabel('mismatch', method) },
     { id: 'ai_read_unverified', label: verificationLabel('ai_read_unverified', method) },
     { id: 'image_described', label: verificationLabel('image_described', method) },
-  ]
+  ].filter((f) => counts[f.id as Filter] > 0) as { id: Filter; label: string }[]
+  const typeFilterActive = typeFilters.some((f) => f.id === filter)
+
+  const flaggedTotal = blocks.filter(needsChecking).length
+  const checkedTotal = counts.checked
+  const openIds = useMemo(() => blocks.filter((b) => isOpenToCheck(b, checks)).map((b) => b.id), [blocks, checks])
+  const percent = flaggedTotal === 0 ? 100 : Math.round((checkedTotal / flaggedTotal) * 100)
+  const [confirmingAll, setConfirmingAll] = useState(false)
+
+  function goToNext() {
+    const scroll = () => {
+      const top = 160
+      const elements = openIds.map((id) => document.getElementById(`block-${id}`)).filter((el): el is HTMLElement => el !== null)
+      const next = elements.find((el) => el.getBoundingClientRect().top > top) ?? elements[0]
+      if (!next) return
+      next.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      next.focus({ preventScroll: true })
+    }
+    if (filter === 'review' || filter === 'all') scroll()
+    else {
+      onFilter('review')
+      setTimeout(scroll, 50)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="group" aria-label="Filter sections" className="flex flex-wrap gap-2">
-        {filters
-          .filter((f) => f.id === 'all' || f.id === 'review' || counts[f.id] > 0)
-          .map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={filter === f.id}
-              onClick={() => onFilter(f.id)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                filter === f.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-accent',
-              )}
+      {flaggedTotal > 0 ? (
+        <div className="sticky top-0 z-10 -mx-1 flex flex-col gap-3 border-b border-border bg-background px-1 pb-3 pt-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex min-w-48 flex-1 flex-col gap-1.5">
+              <p className="text-sm font-medium" id="check-progress-label">
+                {checkedTotal.toLocaleString('en-GB')} of {flaggedTotal.toLocaleString('en-GB')} checked
+              </p>
+              <div
+                role="progressbar"
+                aria-labelledby="check-progress-label"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percent}
+                className="h-2 overflow-hidden rounded-full bg-muted"
+              >
+                <div className="h-full rounded-full bg-success transition-[width]" style={{ width: `${percent}%` }} />
+              </div>
+            </div>
+            {openIds.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" onClick={goToNext}>
+                  <ArrowDown aria-hidden="true" />
+                  Next to check
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setConfirmingAll(true)}>
+                  <CheckCheck aria-hidden="true" />
+                  Mark all {openIds.length.toLocaleString('en-GB')} as checked
+                </Button>
+              </div>
+            ) : null}
+          </div>
+          <FilterBar filter={filter} onFilter={onFilter} counts={counts} mainFilters={mainFilters} typeFilters={typeFilters} typeFilterActive={typeFilterActive} />
+        </div>
+      ) : (
+        <FilterBar filter={filter} onFilter={onFilter} counts={counts} mainFilters={mainFilters} typeFilters={typeFilters} typeFilterActive={typeFilterActive} />
+      )}
+
+      <AlertDialog open={confirmingAll} onOpenChange={setConfirmingAll}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mark {openIds.length.toLocaleString('en-GB')} sections as checked?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This records that you have compared every section still waiting to be checked with the original file. Only do this if you have. You can undo any one of them afterwards.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                onSetChecked(openIds, true)
+                setConfirmingAll(false)
+              }}
             >
-              {f.label}
-              <span className="tabular-nums opacity-80">{counts[f.id]}</span>
-            </button>
-          ))}
-      </div>
+              Mark all as checked
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {visible.length === 0 ? (
         <p className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
@@ -370,6 +444,62 @@ function ContentTab({
           ))}
         </ol>
       )}
+    </div>
+  )
+}
+
+function FilterBar({
+  filter,
+  onFilter,
+  counts,
+  mainFilters,
+  typeFilters,
+  typeFilterActive,
+}: {
+  filter: Filter
+  onFilter: (filter: Filter) => void
+  counts: Record<Filter, number>
+  mainFilters: { id: Filter; label: string }[]
+  typeFilters: { id: Filter; label: string }[]
+  typeFilterActive: boolean
+}) {
+  return (
+    <div role="group" aria-label="Filter sections" className="flex flex-wrap items-center gap-2">
+      {mainFilters.map((f) => (
+        <button
+          key={f.id}
+          type="button"
+          aria-pressed={filter === f.id}
+          onClick={() => onFilter(f.id)}
+          className={cn(
+            'inline-flex min-h-10 items-center gap-1.5 rounded-md border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            filter === f.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-accent',
+          )}
+        >
+          {f.label}
+          <span className="tabular-nums opacity-80">{counts[f.id]}</span>
+        </button>
+      ))}
+      {typeFilters.length > 0 ? (
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span className="sr-only sm:not-sr-only">Type</span>
+          <select
+            value={typeFilterActive ? filter : ''}
+            onChange={(event) => onFilter((event.target.value || 'all') as Filter)}
+            className={cn(
+              'min-h-10 rounded-md border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              typeFilterActive ? 'border-primary' : 'border-border',
+            )}
+          >
+            <option value="">Any type</option>
+            {typeFilters.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label} ({counts[f.id]})
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
     </div>
   )
 }
@@ -422,27 +552,28 @@ function BlockRow({
 
   return (
     <li
+      id={`block-${block.id}`}
+      tabIndex={-1}
       className={cn(
-        'flex flex-col gap-2 px-4 py-3 md:flex-row md:gap-4',
+        'flex scroll-mt-40 flex-col gap-2 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:flex-row md:gap-4',
         !checked && block.verification === 'mismatch' && 'bg-destructive/5',
         !checked && block.verification === 'ai_read_unverified' && 'bg-warning-muted/60',
       )}
     >
-      <div className="flex shrink-0 flex-row flex-wrap items-center gap-2 md:w-56 md:flex-col md:items-start md:gap-1.5">
+      <div className="flex shrink-0 flex-row flex-wrap items-center gap-2 md:w-60 md:flex-col md:items-start md:gap-1.5">
         <VerificationBadge verification={block.verification} method={method} />
-        <span className="text-xs text-muted-foreground">
+        <span
+          className="text-sm text-muted-foreground"
+          title={`${block.source === 'ai_vision' ? 'Read by AI' : block.source === 'pdf_text' ? "The PDF's own text" : "The file's own text"}${lines ? `. ${lines}` : ''}`}
+        >
           {block.page !== null ? `Page ${block.page} · ` : ''}
           {KIND_LABEL[block.kind]}
-          {lines ? ` · ${lines}` : ''}
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {block.source === 'ai_vision' ? 'Read by AI' : block.source === 'pdf_text' ? "The PDF's own text" : "The file's own text"}
         </span>
       </div>
       <div className="min-w-0 flex-1">
         <BlockMarkdown>{block.markdown}</BlockMarkdown>
-        {block.mismatchDetail ? <p className="mt-2 text-xs font-medium text-foreground">{block.mismatchDetail}</p> : null}
-        {block.note ? <p className="mt-2 text-xs text-muted-foreground">{block.note}</p> : null}
+        {block.mismatchDetail ? <p className="mt-2 text-sm font-medium text-foreground">{block.mismatchDetail}</p> : null}
+        {block.note ? <p className="mt-2 text-sm text-muted-foreground">{block.note}</p> : null}
       </div>
       {flagged || showView ? (
         <div className="flex shrink-0 flex-row flex-wrap items-start gap-2 md:w-40 md:flex-col">
@@ -459,7 +590,7 @@ function BlockRow({
             </Button>
           ) : null}
           {checked && check ? (
-            <div className="flex flex-col items-start gap-1 text-xs text-muted-foreground">
+            <div className="flex flex-col items-start gap-1 text-sm text-muted-foreground">
               <p className="flex items-start gap-1.5 text-pretty">
                 <Check className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden="true" />
                 <span>

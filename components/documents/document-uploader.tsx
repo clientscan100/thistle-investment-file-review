@@ -203,7 +203,7 @@ export function DocumentUploader({
         void handleFiles(e.dataTransfer.files)
       }}
       className={cn(
-        'flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed px-6 py-8 text-center transition-colors',
+        'flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-6 py-4 text-center transition-colors sm:flex-row sm:justify-start sm:gap-4 sm:text-left',
         dragging ? 'border-brand bg-brand-muted' : 'border-border bg-card',
       )}
     >

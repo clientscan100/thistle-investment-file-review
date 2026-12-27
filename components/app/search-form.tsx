@@ -1,6 +1,6 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -17,13 +17,18 @@ export function SearchForm({
   initialQuery: string
 }) {
   const router = useRouter()
+  const current = useSearchParams()
   const [query, setQuery] = useState(initialQuery)
   const [pending, startTransition] = useTransition()
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     const term = query.trim()
-    startTransition(() => router.replace(term ? `${path}?q=${encodeURIComponent(term)}` : path))
+    const params = new URLSearchParams(current.toString())
+    if (term) params.set('q', term)
+    else params.delete('q')
+    const search = params.toString()
+    startTransition(() => router.replace(search ? `${path}?${search}` : path))
   }
 
   return (

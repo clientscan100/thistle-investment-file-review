@@ -55,6 +55,27 @@ async function open(caseId: string) {
     refresh()
     return { ok: true }
   }
+  const saveMany = async (rows: { key: string; value: string | null }[]): Promise<ActionResult> => {
+    const reviewedAt = new Date().toISOString()
+    const { error } = await supabase.from('case_extraction_reviews').upsert(
+      rows.map((r) => ({
+        case_id: caseId,
+        company_id: membership.companyId,
+        answer_key: r.key,
+        decision: 'accepted' as Decision,
+        value: r.value,
+        found_value: r.value,
+        reviewed_by: user.id,
+        reviewed_at: reviewedAt,
+      })),
+    )
+    if (error) {
+      console.error('[iaat] reviews not saved', error.message)
+      return { ok: false, error: SAVE_FAILED }
+    }
+    refresh()
+    return { ok: true }
+  }
   const remove = async (keys: string[]): Promise<ActionResult> => {
     const { error } = await supabase.from('case_extraction_reviews').delete().eq('case_id', caseId).in('answer_key', keys)
     if (error) return { ok: false, error: SAVE_FAILED }
@@ -62,7 +83,29 @@ async function open(caseId: string) {
     return { ok: true }
   }
   const refresh = () => revalidatePath(`/dashboard/clients/${kase.client_id}/cases/${caseId}/iaat`)
-  return { result: extraction.result, reviews, save, remove }
+  return { result: extraction.result, reviews, save, saveMany, remove }
+}
+
+/**
+ * Accepts every answer in the list that was found cleanly: found or worked out, no warnings, no other answer, and not yet decided.
+ * Conflicts, gaps and anything with a warning are skipped, so a person still looks at those.
+ */
+export async function acceptFoundAnswers(caseId: string, keys: string[]): Promise<ActionResult & { accepted?: number }> {
+  const parsed = z.array(AnswerKey).min(1).max(500).safeParse(keys)
+  if (!parsed.success) return { ok: false, error: 'Nothing to accept.' }
+  const c = await open(caseId)
+  if (c.error !== undefined) return { ok: false, error: c.error }
+
+  const wanted = new Set(parsed.data)
+  const { caseItems, products } = buildSheet(c.result, c.reviews)
+  const rows = [...caseItems, ...products.flatMap((p) => p.items)]
+    .filter((i) => wanted.has(i.key) && !i.review && i.answer?.value != null)
+    .filter((i) => (i.answer?.status === 'found' || i.answer?.status === 'worked_out') && i.answer.warnings.length === 0 && i.answer.candidates.length <= 1)
+    .map((i) => ({ key: i.key, value: i.answer?.value ?? null }))
+  if (rows.length === 0) return { ok: false, error: 'No answers here can be accepted in one go.' }
+
+  const saved = await c.saveMany(rows)
+  return saved.ok ? { ok: true, accepted: rows.length } : saved
 }
 
 /** Saves the auditor's answer. An empty value means they decided the cell should stay blank. */

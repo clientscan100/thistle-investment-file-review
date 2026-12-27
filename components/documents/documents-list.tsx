@@ -52,7 +52,7 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-medium">{d.name}</span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-sm text-muted-foreground">
                 {fileKindLabel(d.mimeType)} · {formatBytes(d.sizeBytes)} · <DateText value={d.createdAt} />
               </span>
               {d.status === 'running' ? <ReadingProgress progress={liveProgress(d)} documentName={d.name} className="mt-2 max-w-md" /> : null}
@@ -60,24 +60,24 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
             <span className="flex shrink-0 flex-col items-end gap-1">
               <ExtractionStatusBadge status={d.status} />
               {d.status === 'done' ? (
-                <span className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
-                  {d.extractedCount !== null ? (
-                    <span className="rounded-md border border-border bg-card px-2 py-0.5 font-medium text-foreground">
-                      {d.extractedCount} sections extracted
-                    </span>
-                  ) : null}
+                <span className="flex flex-wrap items-center justify-end gap-x-2 text-sm text-muted-foreground">
+                  {d.extractedCount !== null ? <span>{d.extractedCount.toLocaleString('en-GB')} sections</span> : null}
                   {d.toCheck !== null ? (
                     d.toCheck > 0 ? (
-                      <span className="rounded-md border border-warning/40 bg-warning-muted px-2 py-0.5 font-medium text-warning-foreground">
-                        {d.toCheck} to check
+                      <span className="font-medium text-warning-foreground">
+                        <span aria-hidden="true">· </span>
+                        {d.toCheck.toLocaleString('en-GB')} to check
                       </span>
                     ) : (
-                      <span className="rounded-md border border-border bg-card px-2 py-0.5 font-medium text-foreground">Nothing to check</span>
+                      <span>
+                        <span aria-hidden="true">· </span>nothing to check
+                      </span>
                     )
                   ) : null}
                   {d.gapCount > 0 ? (
-                    <span className="rounded-md border border-warning/40 bg-warning-muted px-2 py-0.5 font-medium text-warning-foreground">
-                      {d.gapCount} not extracted
+                    <span className="font-medium text-warning-foreground">
+                      <span aria-hidden="true">· </span>
+                      {d.gapCount.toLocaleString('en-GB')} not extracted
                     </span>
                   ) : d.toCheck === null ? (
                     <span>{d.characterCount.toLocaleString('en-GB')} characters</span>

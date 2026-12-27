@@ -1,7 +1,21 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, useTransition } from 'react'
+import { CheckCheck } from 'lucide-react'
+import { toast } from 'sonner'
+import { acceptFoundAnswers } from '@/app/actions/iaat'
 import { AnswerRow } from '@/components/iaat/answer-row'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import { AddProductButton, ExistingProductControls, RemovedProducts, RemoveProductButton } from '@/components/iaat/product-controls'
 import { SourcePanel } from '@/components/iaat/source-panel'
 import { SummaryCard } from '@/components/iaat/summary-card'
@@ -38,6 +52,14 @@ function firstEvidence(groups: Group[]): Evidence | null {
 }
 
 const isUnchecked = (i: SheetItem) => !i.review && i.answer?.status !== 'not_needed'
+const isCountable = (i: SheetItem) => i.answer?.status !== 'not_needed'
+/** Found cleanly: one answer, no warnings, not yet decided. Mirrors the server's check. */
+const isCleanlyFound = (i: SheetItem) =>
+  !i.review &&
+  i.answer?.value != null &&
+  (i.answer.status === 'found' || i.answer.status === 'worked_out') &&
+  i.answer.warnings.length === 0 &&
+  i.answer.candidates.length <= 1
 
 export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId: string; caseHref: string; result: IaatResult; reviews: Review[] }) {
   const { groups, products, basis } = useMemo(() => {
@@ -72,6 +94,48 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
     if (!window.matchMedia(WIDE_SCREEN).matches) setDialogOpen(true)
   }
 
+  const [bulk, setBulk] = useState<{ title: string; keys: string[] } | null>(null)
+  const [bulkPending, startBulk] = useTransition()
+
+  function focusAnswer(key: string | null) {
+    const el = key ? document.getElementById(`answer-${key}`) : null
+    if (!el) return void list.current?.focus({ preventScroll: true })
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    el.focus({ preventScroll: true })
+  }
+
+  /** After a decision, move to the next answer that still needs looking at. */
+  function advance(key: string, undone: boolean) {
+    if (undone) return void list.current?.focus({ preventScroll: true })
+    const flat = visible.flatMap((g) => g.items)
+    const index = flat.findIndex((i) => i.key === key)
+    const next = flat.slice(index + 1).find((i) => isUnchecked(i))
+    setTimeout(() => focusAnswer(next?.key ?? null), 250)
+  }
+
+  function confirmBulk() {
+    if (!bulk) return
+    const keys = bulk.keys
+    startBulk(async () => {
+      const result = await acceptFoundAnswers(caseId, keys)
+      setBulk(null)
+      if (!result.ok) return void toast.error(result.error)
+      toast.success(`${result.accepted ?? keys.length} answers accepted.`)
+    })
+  }
+
+  function jumpTo(id: string) {
+    document.getElementById(`group-${id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
+
+  const checkedTotal = items.filter((i) => isCountable(i) && i.review).length + (summaryFound && summaryState.review ? 1 : 0)
+  const checkableTotal = items.filter(isCountable).length + (summaryFound ? 1 : 0)
+  const percent = checkableTotal === 0 ? 100 : Math.round((checkedTotal / checkableTotal) * 100)
+  const sectionStats = (g: Group) => {
+    const countable = g.items.filter(isCountable)
+    return { done: countable.filter((i) => i.review).length, total: countable.length }
+  }
+
   const adviceDate = items.find((i) => i.key === 'advice_date')?.value ?? null
   const removed = result.products.filter((p) => reviews.some((r) => r.key === productReviewKey(p.id) && r.decision === 'removed'))
   const showSummary =
@@ -96,22 +160,64 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="group" aria-label="Which answers to show" className="flex flex-wrap gap-2">
-        {filters.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            aria-pressed={filter === f.id}
-            onClick={() => setFilter(f.id)}
-            className={cn(
-              'inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-              filter === f.id && 'border-brand bg-brand text-brand-foreground hover:bg-brand',
-            )}
-          >
-            {f.label}
-            <span className="tabular-nums">{counts[f.id]}</span>
-          </button>
-        ))}
+      <div className="sticky top-0 z-10 -mx-1 flex flex-col gap-3 border-b border-border bg-background px-1 pb-3 pt-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex min-w-48 flex-1 flex-col gap-1.5">
+            <p id="review-progress-label" className="text-sm font-medium">
+              {checkedTotal} of {checkableTotal} answers checked
+            </p>
+            <div
+              role="progressbar"
+              aria-labelledby="review-progress-label"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+              className="h-2 overflow-hidden rounded-full bg-muted"
+            >
+              <div className="h-full rounded-full bg-success transition-[width]" style={{ width: `${percent}%` }} />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            Go to
+            <select
+              value=""
+              onChange={(e) => {
+                if (e.target.value) jumpTo(e.target.value)
+                e.target.value = ''
+              }}
+              className="min-h-10 rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <option value="">Choose a section</option>
+              {visible
+                .filter((g) => g.items.length)
+                .map((g) => {
+                  const s = sectionStats(groups.find((x) => x.id === g.id) ?? g)
+                  return (
+                    <option key={g.id} value={g.id}>
+                      {g.title} ({s.done}/{s.total})
+                    </option>
+                  )
+                })}
+            </select>
+          </label>
+        </div>
+        <div role="group" aria-label="Which answers to show" className="flex flex-wrap gap-2">
+          {filters.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={filter === f.id}
+              onClick={() => setFilter(f.id)}
+              className={cn(
+                'inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+                filter === f.id && 'border-brand bg-brand text-brand-foreground hover:bg-brand',
+              )}
+            >
+              {f.label}
+              <span className="tabular-nums">{counts[f.id]}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -123,12 +229,28 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
           ) : null}
           {visible.map((g) =>
             g.items.length || (g.productId && filter === 'all') ? (
-              <section key={g.id} aria-labelledby={`group-${g.id}`} className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 id={`group-${g.id}`} className="font-serif text-lg font-semibold text-brand text-balance">
-                    {g.title}
-                  </h3>
-                  {g.productId ? <RemoveProductButton caseId={caseId} productId={g.productId} name={g.title} /> : null}
+              <section key={g.id} aria-labelledby={`group-${g.id}`} className="flex scroll-mt-40 flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <div className="flex flex-wrap items-baseline gap-x-3">
+                    <h3 id={`group-${g.id}`} className="font-serif text-lg font-semibold text-brand text-balance">
+                      {g.title}
+                    </h3>
+                    <span className="text-sm tabular-nums text-muted-foreground">
+                      {sectionStats(groups.find((x) => x.id === g.id) ?? g).done} of {sectionStats(groups.find((x) => x.id === g.id) ?? g).total} checked
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {(() => {
+                      const keys = (groups.find((x) => x.id === g.id) ?? g).items.filter(isCleanlyFound).map((i) => i.key)
+                      return keys.length > 0 ? (
+                        <Button variant="outline" size="sm" onClick={() => setBulk({ title: g.title, keys })}>
+                          <CheckCheck aria-hidden="true" />
+                          Accept {keys.length} found<span className="sr-only"> in {g.title}</span>
+                        </Button>
+                      ) : null
+                    })()}
+                    {g.productId ? <RemoveProductButton caseId={caseId} productId={g.productId} name={g.title} /> : null}
+                  </div>
                 </div>
                 <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
                   {g.items.map((item) => (
@@ -141,7 +263,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
                       selected={selected}
                       fileNames={fileNames}
                       onShowSource={showSource}
-                      onDecided={() => list.current?.focus({ preventScroll: true })}
+                      onDecided={advance}
                     />
                   ))}
                 </ul>
@@ -181,6 +303,29 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
           </div>
         </aside>
       </div>
+
+      <AlertDialog open={bulk !== null} onOpenChange={(open) => (open ? null : setBulk(null))}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Accept {bulk?.keys.length} found answers?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`In "${bulk?.title}", this accepts every answer that was found in one place with no warnings, as written. Conflicts, gaps and anything with a warning are left for you. Each one can be undone.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={bulkPending}
+              onClick={(e) => {
+                e.preventDefault()
+                confirmBulk()
+              }}
+            >
+              Accept found answers
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="flex h-[90dvh] flex-col gap-0 overflow-hidden p-0 pt-8 lg:hidden">

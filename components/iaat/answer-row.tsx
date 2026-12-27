@@ -34,18 +34,18 @@ export function AnswerRow({
   selected: Evidence | null
   fileNames: Map<string, string>
   onShowSource: (evidence: Evidence) => void
-  onDecided: () => void
+  onDecided: (key: string, undone: boolean) => void
 }) {
   const { field, answer, review } = item
   const [editing, setEditing] = useState(false)
   const [pending, startSave] = useTransition()
 
-  function run(action: () => Promise<ActionResult>) {
+  function run(action: () => Promise<ActionResult>, undone = false) {
     startSave(async () => {
       const result = await action()
       if (!result.ok) return void toast.error(result.error)
       setEditing(false)
-      onDecided()
+      onDecided(item.key, undone)
     })
   }
 
@@ -62,20 +62,21 @@ export function AnswerRow({
   const missingBasis = Boolean(field.period && !basis && item.value !== null)
 
   return (
-    <li className="flex flex-col gap-3 px-4 py-4">
+    <li id={`answer-${item.key}`} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-3 px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <h4 className="font-sans text-sm font-normal text-muted-foreground">
           {field.label}
           {field.importance === 'essential' ? <span className="ml-2 text-xs font-medium text-brand">Essential</span> : null}
         </h4>
-        {review ? (
-          <span className={cn('inline-flex items-center gap-1 text-xs', outdated ? 'text-warning-foreground' : 'text-muted-foreground')}>
-            <Check className="size-3.5" aria-hidden="true" />
-            {review.decision === 'accepted' ? 'Accepted' : 'Changed'} by {review.reviewer ?? 'a former user'}, <DateText value={review.reviewedAt} time />
-          </span>
-        ) : answer ? (
-          <StatusBadge status={answer.status} />
-        ) : null}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {answer ? <StatusBadge status={answer.status} /> : null}
+          {review ? (
+            <span className={cn('inline-flex items-center gap-1 text-sm', outdated ? 'text-warning-foreground' : 'text-muted-foreground')}>
+              <Check className="size-4" aria-hidden="true" />
+              {review.decision === 'accepted' ? 'Accepted' : 'Changed'} by {review.reviewer ?? 'a former user'}, <DateText value={review.reviewedAt} time />
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {editing ? (
@@ -144,7 +145,7 @@ export function AnswerRow({
               Change<span className="sr-only">: {field.label}</span>
             </Button>
             {review ? (
-              <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => undoDecision(caseId, item.key))}>
+              <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => undoDecision(caseId, item.key), true)}>
                 <Undo2 aria-hidden="true" />
                 Undo<span className="sr-only"> decision: {field.label}</span>
               </Button>
