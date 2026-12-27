@@ -17,7 +17,7 @@ Written 23 Dec 2026. Repo `clientscan100/thistle-investment-file-review`, live a
 - **No confidence percentages in the UI.** The model's own score is not shown anywhere in `app/` or `components/`. The model is still asked for a 0 to 1 score and it is stored (`lib/documents/vision.ts`). It is self-rated, so the deterministic checks above are what a reviewer should rely on.
 - **Redaction.** The reader lists redacted or masked text as a gap of kind "masked" (`lib/documents/report.ts`). Masked text is not counted as unread (`lib/iaat/sources.ts`). A redacted name or date of birth is returned as "unreadable", never guessed (`lib/iaat/fields.ts`), and a lone initial is not accepted as a name (`lib/iaat/values.ts`).
 - **IAAT answers.** Each answer carries a quote that must exist on the cited page (`lib/iaat/quotes.ts`) and a status: found, worked out, conflict, not found, unreadable. Itemised spending is added up in code, not by the model (`lib/iaat/expenditure.ts`).
-- **Model: `anthropic/claude-sonnet-5.6`**, set once in `lib/ai/gateway.ts`, EU region pinned. Document reading has thinking off; IAAT questions use `effort: medium`. No temperature is set. Sonnet 5.6 costs the same as Sonnet 5 ($2 in, $10 out per million tokens).
+- **Model: `anthropic/claude-sonnet-5.6`**, set once in `lib/ai/gateway.ts`, EU region pinned. Document reading has thinking off; IAAT questions use `effort: medium`. There is no temperature setting: Sonnet 5.6 rejects `temperature`, `top_p` and `top_k` with a 400 error, so never add one. `effort` is the only model control. Sonnet 5.6 costs the same as Sonnet 5 ($2 in, $10 out per million tokens).
 - **Latest test (Pritchard case, one run each):**
 
 | | Sonnet 5 | 5.6 first run | 5.6 after rule fixes |
@@ -31,7 +31,6 @@ Written 23 Dec 2026. Repo `clientscan100/thistle-investment-file-review`, live a
 ## 3. Known bugs and open issues
 
 - **Run-to-run variance.** "Found" went 129, 120, 122 across three runs on Sonnet 5. 5.6 has been run once after the fixes. `lib/iaat/ask.ts`.
-- **Temperature not set** in `lib/iaat/ask.ts` and `lib/documents/vision.ts`. Untested at 0.
 - **Second reader is the same model and settings**, so it misses consistent mistakes. `lib/iaat/ask.ts`, `lib/iaat/expenditure.ts`.
 - **"Switched out of" rule is one prompt sentence** (`lib/iaat/existing.ts`). A report that words a partial cash-in differently could still be misread.
 - **Not rechecked against the key:** the 10 "not found" answers, SIPP regular contribution (key says £0), firm name without "Ltd", capacity-for-loss tool name (now "worked out", not "found").
@@ -67,7 +66,7 @@ Also run `pnpm typecheck`.
 ## 5. Next tasks, in priority order
 
 1. Run `pnpm test:iaat` 2 to 3 more times on 5.6; record variance, token cost and time per run. Do not change `baseline.json` until the spread is known.
-2. Test temperature 0 on IAAT questions, then Opus 5.6 on pension and expenditure questions only, using `pnpm test:iaat` to compare.
+2. Try Opus 5.6 on pension and expenditure questions only, using `pnpm test:iaat` to compare. Temperature cannot be tested: Sonnet 5.6 does not accept it.
 3. Look at the two misses (`fin_debt_comments`, `ex3_transfer_value`) and decide whether the key or the code is wrong.
 4. Collect 10 to 15 hand-completed real cases and measure accuracy.
 5. Housekeeping: delete leftover local branch and tracking refs; confirm Azure sign-in; re-render the demo video.
