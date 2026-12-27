@@ -125,7 +125,7 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
                 The type decides which document is trusted first when they disagree. Leave out old versions and anything that is not needed.
               </p>
             </div>
-            <DocumentSetup caseId={caseId} documents={setup} submitLabel="Fill in the sheet" />
+            <DocumentSetup caseId={caseId} documents={setup} submitLabel="Generate the assessment" />
           </section>
         ) : (
           <p className="text-sm text-muted-foreground">

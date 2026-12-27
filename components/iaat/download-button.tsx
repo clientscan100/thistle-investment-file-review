@@ -32,7 +32,15 @@ async function downloadSheet(caseId: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-export function DownloadButton({ caseId }: { caseId: string }) {
+export function DownloadButton({
+  caseId,
+  variant,
+  className,
+}: {
+  caseId: string
+  variant?: React.ComponentProps<typeof Button>['variant']
+  className?: string
+}) {
   const [pending, setPending] = useState(false)
 
   async function handleClick() {
@@ -48,7 +56,7 @@ export function DownloadButton({ caseId }: { caseId: string }) {
   }
 
   return (
-    <Button onClick={handleClick} disabled={pending} aria-busy={pending}>
+    <Button variant={variant} className={className} onClick={handleClick} disabled={pending} aria-busy={pending}>
       {pending ? <Spinner className="size-4" /> : <Download aria-hidden="true" />}
       Download Excel
     </Button>
