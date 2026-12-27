@@ -38,7 +38,7 @@ export default async function DocumentPage({
     supabase
       .from('client_documents')
       .select(
-        'id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, content_markdown, content_truncated, extracted_at, extraction_report, block_checks',
+        'id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, content_markdown, content_truncated, extracted_at, created_at, extraction_report, block_checks',
       )
       .eq('id', docId)
       .eq('case_id', caseId)
@@ -50,7 +50,7 @@ export default async function DocumentPage({
   const client = kase.clients as unknown as { legal_entity_name: string } | null
   const project = kase.projects as unknown as { project_ref: string } | null
 
-  const { status, error: extractionError } = shownStatus(doc.extraction_status, doc.extracted_at, doc.extraction_error)
+  const { status, error: extractionError } = shownStatus(doc.extraction_status, doc.extracted_at, doc.extraction_error, doc.created_at)
   // Documents read before the report existed have no report and fall back to plain text.
   const report = (doc.extraction_report as ExtractionReport | null) ?? null
 

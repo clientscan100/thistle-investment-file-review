@@ -1,6 +1,6 @@
 import { cache } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { isStaleRead } from '@/lib/documents/running'
+import { isStoppedRead } from '@/lib/documents/running'
 import { isSheetRunning } from '@/lib/iaat/running'
 
 export type AttentionCase = {
@@ -43,7 +43,7 @@ export const getAttention = cache(async function getAttention(supabase: Supabase
   const [documents, sheets] = await Promise.all([
     supabase
       .from('client_documents')
-      .select('case_id, extraction_status, extracted_at, cases(case_ref, client_id)')
+      .select('case_id, extraction_status, extracted_at, created_at, cases(case_ref, client_id)')
       .in('extraction_status', ['failed', 'running', 'pending'])
       .limit(500),
     supabase
@@ -59,7 +59,7 @@ export const getAttention = cache(async function getAttention(supabase: Supabase
     const kase = caseOf(d.cases as unknown as CaseJoin)
     if (!kase) continue
     const row = { caseId: d.case_id as string, clientId: kase.client_id, caseRef: kase.case_ref }
-    if (d.extraction_status === 'failed' || isStaleRead(d.extraction_status, d.extracted_at)) failedDocs.push(row)
+    if (d.extraction_status === 'failed' || isStoppedRead(d.extraction_status, d.extracted_at, d.created_at)) failedDocs.push(row)
     else readingDocs.push(row)
   }
 

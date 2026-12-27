@@ -10,6 +10,7 @@ import {
   type CaseSortKey,
 } from '@/components/cases/all-cases-table'
 import { requireMember } from '@/lib/auth/session'
+import { shownStatus } from '@/lib/documents/running'
 import { cn } from '@/lib/utils'
 
 export const metadata = { title: 'Cases' }
@@ -53,7 +54,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   let query = supabase
     .from('cases')
     .select(
-      'id, case_ref, client_id, created_at, clients(legal_entity_name), projects(project_ref), client_documents(extraction_status)',
+      'id, case_ref, client_id, created_at, clients(legal_entity_name), projects(project_ref), client_documents(extraction_status, extracted_at, created_at)',
     )
     .order('created_at', { ascending: false })
     .limit(LIMIT)
@@ -74,7 +75,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   if (error) throw new Error(`Could not load cases: ${error.message}`)
 
   const all: AllCasesRow[] = cases.map((c) => {
-    const docs = (c.client_documents as unknown as { extraction_status: string }[]) ?? []
+    const docs = (c.client_documents as unknown as { extraction_status: string; extracted_at: string | null; created_at: string }[]) ?? []
     return {
       id: c.id,
       caseRef: c.case_ref,
@@ -82,7 +83,8 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
       clientName: (c.clients as unknown as { legal_entity_name: string } | null)?.legal_entity_name ?? '—',
       projectRef: (c.projects as unknown as { project_ref: string } | null)?.project_ref ?? null,
       documentCount: docs.length,
-      status: caseStatus(docs.map((d) => d.extraction_status)),
+      // A read that stopped or never started counts as failed, so the case is not shown as reading forever.
+      status: caseStatus(docs.map((d) => shownStatus(d.extraction_status, d.extracted_at, null, d.created_at).status)),
       createdAt: c.created_at,
     }
   })
