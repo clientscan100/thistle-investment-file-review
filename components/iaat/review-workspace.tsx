@@ -26,7 +26,14 @@ import { basisOf, buildSheet, productReviewKey, removedExistingSlots, type Evide
 import { displayValue } from '@/lib/iaat/values'
 import { cn } from '@/lib/utils'
 
-type Filter = 'decide' | 'unchecked' | 'all'
+type Filter = 'decide' | 'unchecked' | 'all' | 'notneeded'
+
+const FILTER_HINT: Record<Filter, string> = {
+  decide: 'Conflicts, gaps and answers with a warning. Each one needs you to choose or confirm.',
+  unchecked: 'Everything not yet accepted or changed. This includes the answers that need a decision.',
+  all: 'Every answer that applies to this case, checked or not.',
+  notneeded: 'Left blank on purpose, for example because the advice is for one person or there is no mortgage.',
+}
 
 const WIDE_SCREEN = '(min-width: 1024px)'
 const CASE_SECTIONS: SectionId[] = [
@@ -85,10 +92,12 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
   const counts: Record<Filter, number> = {
     decide: items.filter((i) => i.needsDecision).length + (summaryState.needsDecision ? 1 : 0),
     unchecked: items.filter(isUnchecked).length + (summaryFound && !summaryState.review ? 1 : 0),
-    all: items.length + (summaryState.summary ? 1 : 0),
+    all: items.filter(isCountable).length + (summaryFound ? 1 : 0),
+    notneeded: items.filter((i) => !isCountable(i)).length,
   }
   const [filter, setFilter] = useState<Filter>(counts.decide ? 'decide' : 'all')
-  const shows = (i: SheetItem) => (filter === 'decide' ? i.needsDecision : filter === 'unchecked' ? isUnchecked(i) : true)
+  const shows = (i: SheetItem) =>
+    filter === 'decide' ? i.needsDecision : filter === 'unchecked' ? isUnchecked(i) : filter === 'notneeded' ? !isCountable(i) : isCountable(i)
   const visible = groups.map((g) => ({ ...g, items: g.items.filter(shows) }))
 
   const fileNames = useMemo(() => new Map(result.documents.map((d) => [d.id, d.name])), [result.documents])
@@ -147,7 +156,13 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
   const adviceDate = items.find((i) => i.key === 'advice_date')?.value ?? null
   const removed = result.products.filter((p) => reviews.some((r) => r.key === productReviewKey(p.id) && r.decision === 'removed'))
   const showSummary =
-    filter === 'decide' ? summaryState.needsDecision : filter === 'unchecked' ? summaryFound && !summaryState.review : true
+    filter === 'decide'
+      ? summaryState.needsDecision
+      : filter === 'unchecked'
+        ? summaryFound && !summaryState.review
+        : filter === 'notneeded'
+          ? false
+          : true
   const hasRows = visible.some((g) => g.items.length) || showSummary
   const removedSlots = removedExistingSlots(reviews)
   const existingSlots = useMemo(() => {
@@ -164,6 +179,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
     { id: 'decide', label: 'Needs your decision' },
     { id: 'unchecked', label: 'Not checked' },
     { id: 'all', label: 'All answers' },
+    ...(counts.notneeded ? [{ id: 'notneeded' as const, label: 'Not needed' }] : []),
   ]
 
   return (
@@ -226,13 +242,18 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
             </button>
           ))}
         </div>
+        <p className="text-sm text-muted-foreground">{FILTER_HINT[filter]}</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div ref={list} tabIndex={-1} aria-label="Answers" role="region" className="flex min-w-0 flex-col gap-6 outline-none">
           {!hasRows ? (
             <p className="rounded-lg border border-border bg-card px-4 py-6 text-sm">
-              {filter === 'decide' ? 'Nothing is waiting for your decision. Every answer should still be checked before the sheet is used.' : 'Every answer has been checked.'}
+              {filter === 'decide'
+                ? 'Nothing is waiting for your decision. Every answer should still be checked before the sheet is used.'
+                : filter === 'notneeded'
+                  ? 'Every answer applies to this case.'
+                  : 'Every answer has been checked.'}
             </p>
           ) : null}
           {visible.map((g) =>
