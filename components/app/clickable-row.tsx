@@ -12,6 +12,8 @@ export function ClickableRow({ href, children }: { href: string; children: React
 
   function open(event: MouseEvent<HTMLTableRowElement>) {
     if (event.defaultPrevented) return
+    // Menus and dialogs portalled out of the row still bubble their clicks here through React.
+    if (!event.currentTarget.contains(event.target as Node)) return
     if ((event.target as Element).closest('a, button, input, select, textarea, label')) return
 
     const inNewTab = event.button === 1 || event.metaKey || event.ctrlKey

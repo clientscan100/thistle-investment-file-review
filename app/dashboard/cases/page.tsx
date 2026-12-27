@@ -9,7 +9,7 @@ import {
   type CaseReadStatus,
   type CaseSortKey,
 } from '@/components/cases/all-cases-table'
-import { requireMember } from '@/lib/auth/session'
+import { isManager, requireMember } from '@/lib/auth/session'
 import { shownStatus } from '@/lib/documents/running'
 import { cn } from '@/lib/utils'
 
@@ -45,7 +45,7 @@ function compare(a: AllCasesRow, b: AllCasesRow, key: CaseSortKey) {
 }
 
 export default async function CasesPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const { supabase } = await requireMember()
+  const { supabase, membership } = await requireMember()
   const raw = await searchParams
   const term = (typeof raw.q === 'string' ? raw.q : '').trim().slice(0, 100)
   const statusFilter = (STATUSES as readonly string[]).includes(raw.status as string) ? (raw.status as CaseReadStatus) : null
@@ -149,6 +149,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
         </nav>
         <AllCasesTable
           searching={term !== '' || statusFilter !== null}
+          canDelete={isManager(membership.role)}
           cases={rows}
           sort={sortKey}
           dir={dir}

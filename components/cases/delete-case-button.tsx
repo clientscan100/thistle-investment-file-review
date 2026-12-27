@@ -17,8 +17,19 @@ import { Input } from '@/components/ui/input'
 import { MoreActionsMenu } from '@/components/common/more-actions-menu'
 import { deleteCase } from '@/app/actions/cases'
 
-/** The "more" menu on the case page. Delete sits inside it and still asks for the case reference. */
-export function CaseMoreMenu({ id, caseRef }: { id: string; caseRef: string }) {
+/**
+ * The "more" menu for a case. Delete sits inside it and still asks for the case reference.
+ * On the case page the case is gone afterwards, so it goes back to the client; in a list it stays put.
+ */
+export function CaseMoreMenu({
+  id,
+  caseRef,
+  inList = false,
+}: {
+  id: string
+  caseRef: string
+  inList?: boolean
+}) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [open, setOpen] = useState(false)
@@ -26,7 +37,12 @@ export function CaseMoreMenu({ id, caseRef }: { id: string; caseRef: string }) {
 
   return (
     <>
-      <MoreActionsMenu label="More case actions" deleteLabel="Delete case" onDelete={() => setOpen(true)} />
+      <MoreActionsMenu
+        label={inList ? `More actions for case ${caseRef}` : 'More case actions'}
+        deleteLabel="Delete case"
+        compact={inList}
+        onDelete={() => setOpen(true)}
+      />
       <AlertDialog
         open={open}
         onOpenChange={(nextOpen) => {
@@ -66,7 +82,10 @@ export function CaseMoreMenu({ id, caseRef }: { id: string; caseRef: string }) {
                   const result = await deleteCase(id, confirmation)
                   if (!result.ok) return void toast.error(result.error)
                   toast.success('Case deleted')
-                  router.replace(`/dashboard/clients/${result.data!.clientId}`)
+                  setOpen(false)
+                  setConfirmation('')
+                  if (inList) router.refresh()
+                  else router.replace(`/dashboard/clients/${result.data!.clientId}`)
                 })
               }}
             >
