@@ -1,13 +1,39 @@
 import Link from 'next/link'
-import { CheckCircle2, CircleAlert, FileX, FolderOpen, LoaderCircle } from 'lucide-react'
+import { CheckCircle2, CircleAlert, CircleDashed, ClipboardCheck, FileX, FolderOpen, LoaderCircle } from 'lucide-react'
 import { ClickableRow } from '@/components/app/clickable-row'
 import { SortHeader, type SortDir } from '@/components/app/sort-header'
 import { CaseMoreMenu } from '@/components/cases/delete-case-button'
+import type { SheetState } from '@/components/cases/iaat-callout'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { DateText } from '@/components/app/date-text'
 import { cn } from '@/lib/utils'
 
 export type CaseReadStatus = 'empty' | 'reading' | 'failed' | 'read'
+
+export const SHEET_LABELS: Record<SheetState, string> = {
+  none: 'Not generated',
+  running: 'Generating',
+  failed: 'Did not finish',
+  done: 'Ready to review',
+}
+
+const SHEET_STYLE: Record<SheetState, { icon: typeof CheckCircle2; className: string }> = {
+  none: { icon: CircleDashed, className: 'text-muted-foreground' },
+  running: { icon: LoaderCircle, className: 'text-brand' },
+  failed: { icon: CircleAlert, className: 'text-destructive' },
+  done: { icon: ClipboardCheck, className: 'text-success' },
+}
+
+function SheetCell({ sheet, hasDocuments }: { sheet: SheetState; hasDocuments: boolean }) {
+  if (sheet === 'none' && !hasDocuments) return <span className="text-muted-foreground">—</span>
+  const { icon: Icon, className } = SHEET_STYLE[sheet]
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 text-sm font-medium', className)}>
+      <Icon className={cn('size-4', sheet === 'running' && 'animate-spin motion-reduce:animate-none')} aria-hidden="true" />
+      {SHEET_LABELS[sheet]}
+    </span>
+  )
+}
 
 export const CASE_STATUS_LABELS: Record<CaseReadStatus, string> = {
   empty: 'No documents',
@@ -24,10 +50,11 @@ export type AllCasesRow = {
   projectRef: string | null
   documentCount: number
   status: CaseReadStatus
+  sheet: SheetState
   createdAt: string
 }
 
-export type CaseSortKey = 'case' | 'client' | 'documents' | 'status' | 'added'
+export type CaseSortKey = 'case' | 'client' | 'documents' | 'status' | 'sheet' | 'added'
 
 const STATUS_STYLE: Record<CaseReadStatus, { icon: typeof CheckCircle2; className: string }> = {
   empty: { icon: FileX, className: 'text-muted-foreground' },
@@ -105,7 +132,8 @@ export function AllCasesTable({
             {header('case', 'Case')}
             {header('client', 'Client')}
             <th scope="col" className="hidden px-4 py-3 font-medium uppercase tracking-wide md:table-cell">Project</th>
-            {header('status', 'Status')}
+            {header('status', 'Documents read')}
+            {header('sheet', 'Assessment', 'hidden md:table-cell')}
             {header('documents', 'Documents', 'hidden sm:table-cell')}
             {header('added', 'Added', 'hidden lg:table-cell')}
             {canDelete ? (
@@ -133,6 +161,7 @@ export function AllCasesTable({
               </td>
               <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">{c.projectRef ?? '—'}</td>
               <td className="px-4 py-3"><StatusCell status={c.status} /></td>
+              <td className="hidden px-4 py-3 md:table-cell"><SheetCell sheet={c.sheet} hasDocuments={c.documentCount > 0} /></td>
               <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">{c.documentCount}</td>
               <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell"><DateText value={c.createdAt} /></td>
               {canDelete ? (

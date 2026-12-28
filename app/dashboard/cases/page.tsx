@@ -1,26 +1,30 @@
-import Link from 'next/link'
 import { PageHeader } from '@/components/app/page-header'
 import { SearchForm } from '@/components/app/search-form'
 import { parseSort } from '@/components/app/sort-header'
 import {
   AllCasesTable,
   CASE_STATUS_LABELS,
+  SHEET_LABELS,
   type AllCasesRow,
   type CaseReadStatus,
   type CaseSortKey,
 } from '@/components/cases/all-cases-table'
 import { CaseFormDialog } from '@/components/cases/case-form-dialog'
+import { FilterChips } from '@/components/cases/filter-chips'
+import type { SheetState } from '@/components/cases/iaat-callout'
 import { ProjectFilter, type ProjectFilterGroup } from '@/components/cases/project-filter'
 import { isManager, requireMember } from '@/lib/auth/session'
 import { shownStatus } from '@/lib/documents/running'
-import { cn } from '@/lib/utils'
+import { isSheetRunning } from '@/lib/iaat/running'
 
 export const metadata = { title: 'Cases' }
 
 const LIMIT = 500
-const SORT_KEYS = ['case', 'client', 'documents', 'status', 'added'] as const
+const SORT_KEYS = ['case', 'client', 'documents', 'status', 'sheet', 'added'] as const
 const STATUSES = ['reading', 'failed', 'read', 'empty'] as const
 const STATUS_ORDER: Record<CaseReadStatus, number> = { failed: 0, reading: 1, read: 2, empty: 3 }
+const SHEETS = ['done', 'running', 'failed', 'none'] as const
+const SHEET_ORDER: Record<SheetState, number> = { failed: 0, running: 1, done: 2, none: 3 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -29,7 +33,17 @@ type Search = {
   sort?: string | string[]
   dir?: string | string[]
   status?: string | string[]
+  sheet?: string | string[]
   project?: string | string[]
+}
+
+type CaseExtraction = { status: string; started_at: string | null }
+
+function caseSheet(extraction: CaseExtraction | CaseExtraction[] | null): SheetState {
+  const row = Array.isArray(extraction) ? extraction[0] : extraction
+  if (!row) return 'none'
+  if (isSheetRunning(row.status, row.started_at)) return 'running'
+  return row.status === 'done' ? 'done' : 'failed'
 }
 
 function caseStatus(statuses: string[]): CaseReadStatus {
@@ -49,6 +63,8 @@ function compare(a: AllCasesRow, b: AllCasesRow, key: CaseSortKey) {
       return a.documentCount - b.documentCount
     case 'status':
       return STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
+    case 'sheet':
+      return SHEET_ORDER[a.sheet] - SHEET_ORDER[b.sheet]
     case 'added':
       return a.createdAt.localeCompare(b.createdAt)
   }
@@ -59,6 +75,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   const raw = await searchParams
   const term = (typeof raw.q === 'string' ? raw.q : '').trim().slice(0, 100)
   const statusFilter = (STATUSES as readonly string[]).includes(raw.status as string) ? (raw.status as CaseReadStatus) : null
+  const sheetFilter = (SHEETS as readonly string[]).includes(raw.sheet as string) ? (raw.sheet as SheetState) : null
   const projectParam = typeof raw.project === 'string' ? raw.project : ''
   const projectFilter = projectParam === 'none' || UUID.test(projectParam) ? projectParam : null
   const { key: sortKey, dir } = parseSort(raw.sort, raw.dir, SORT_KEYS, { key: 'added', dir: 'desc' })
@@ -66,7 +83,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   let query = supabase
     .from('cases')
     .select(
-      'id, case_ref, client_id, created_at, clients(legal_entity_name), projects(project_ref), client_documents(extraction_status, extracted_at, created_at)',
+      'id, case_ref, client_id, created_at, clients(legal_entity_name), projects(project_ref), client_documents(extraction_status, extracted_at, created_at), case_extractions(status, started_at)',
     )
     .order('created_at', { ascending: false })
     .limit(LIMIT)
@@ -104,21 +121,30 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
       documentCount: docs.length,
       // A read that stopped or never started counts as failed, so the case is not shown as reading forever.
       status: caseStatus(docs.map((d) => shownStatus(d.extraction_status, d.extracted_at, null, d.created_at).status)),
+      sheet: caseSheet(c.case_extractions as unknown as CaseExtraction | CaseExtraction[] | null),
       createdAt: c.created_at,
     }
   })
 
+  // Each group's counts respect the other group's filter, so a number always matches what a click shows.
+  const statusPool = sheetFilter ? all.filter((r) => r.sheet === sheetFilter) : all
+  const sheetPool = statusFilter ? all.filter((r) => r.status === statusFilter) : all
   const counts = { reading: 0, failed: 0, read: 0, empty: 0 } satisfies Record<CaseReadStatus, number>
-  for (const row of all) counts[row.status] += 1
+  for (const row of statusPool) counts[row.status] += 1
+  const sheetCounts = { none: 0, running: 0, failed: 0, done: 0 } satisfies Record<SheetState, number>
+  for (const row of sheetPool) sheetCounts[row.sheet] += 1
 
-  const rows = (statusFilter ? all.filter((r) => r.status === statusFilter) : all)
-    .slice()
+  const rows = all
+    .filter((r) => (statusFilter ? r.status === statusFilter : true) && (sheetFilter ? r.sheet === sheetFilter : true))
     .sort((a, b) => (dir === 'asc' ? 1 : -1) * compare(a, b, sortKey))
 
-  const hrefFor = (status: CaseReadStatus | null) => {
+  const hrefFor = (next: { status?: CaseReadStatus | null; sheet?: SheetState | null }) => {
+    const status = next.status === undefined ? statusFilter : next.status
+    const sheet = next.sheet === undefined ? sheetFilter : next.sheet
     const params = new URLSearchParams()
     if (term) params.set('q', term)
     if (status) params.set('status', status)
+    if (sheet) params.set('sheet', sheet)
     if (projectFilter) params.set('project', projectFilter)
     if (raw.sort) params.set('sort', sortKey)
     if (raw.dir) params.set('dir', dir)
@@ -126,12 +152,20 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
     return search ? `/dashboard/cases?${search}` : '/dashboard/cases'
   }
 
-  const chips: { status: CaseReadStatus | null; label: string; count: number }[] = [
-    { status: null, label: 'All', count: all.length },
+  const statusChips: { value: CaseReadStatus | null; label: string; count: number }[] = [
+    { value: null, label: 'All', count: statusPool.length },
     ...STATUSES.filter((s) => counts[s] > 0 || s === statusFilter).map((s) => ({
-      status: s,
+      value: s,
       label: CASE_STATUS_LABELS[s],
       count: counts[s],
+    })),
+  ]
+  const sheetChips: { value: SheetState | null; label: string; count: number }[] = [
+    { value: null, label: 'All', count: sheetPool.length },
+    ...SHEETS.filter((s) => sheetCounts[s] > 0 || s === sheetFilter).map((s) => ({
+      value: s,
+      label: SHEET_LABELS[s],
+      count: sheetCounts[s],
     })),
   ]
 
@@ -175,35 +209,34 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           placeholder="Search by case, client or project"
           initialQuery={term}
         />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav aria-label="Filter cases by status" className="flex flex-wrap gap-2">
-            {chips.map((chip) => {
-              const active = chip.status === statusFilter
-              return (
-                <Link
-                  key={chip.label}
-                  href={hrefFor(chip.status)}
-                  replace
-                  aria-current={active ? 'true' : undefined}
-                  className={cn(
-                    'inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors',
-                    active
-                      ? 'border-brand bg-brand text-brand-foreground'
-                      : 'border-border bg-card text-foreground hover:bg-brand-muted',
-                  )}
-                >
-                  {chip.label}
-                  <span className={cn('text-xs', active ? 'text-brand-foreground/80' : 'text-muted-foreground')}>{chip.count}</span>
-                </Link>
-              )
-            })}
-          </nav>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <FilterChips
+              heading="Documents read"
+              chips={statusChips.map((c) => ({
+                label: c.label,
+                count: c.count,
+                href: hrefFor({ status: c.value }),
+                active: c.value === statusFilter,
+              }))}
+            />
+            <FilterChips
+              heading="Assessment"
+              chips={sheetChips.map((c) => ({
+                label: c.label,
+                count: c.count,
+                href: hrefFor({ sheet: c.value }),
+                active: c.value === sheetFilter,
+              }))}
+            />
+          </div>
           {showProjectFilter ? (
             <ProjectFilter
               path="/dashboard/cases"
               params={{
                 q: term || undefined,
                 status: statusFilter ?? undefined,
+                sheet: sheetFilter ?? undefined,
                 sort: raw.sort ? sortKey : undefined,
                 dir: raw.dir ? dir : undefined,
               }}
@@ -215,12 +248,17 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           ) : null}
         </div>
         <AllCasesTable
-          searching={term !== '' || statusFilter !== null || projectFilter !== null}
+          searching={term !== '' || statusFilter !== null || sheetFilter !== null || projectFilter !== null}
           canDelete={isManager(membership.role)}
           cases={rows}
           sort={sortKey}
           dir={dir}
-          params={{ q: term || undefined, status: statusFilter ?? undefined, project: projectFilter ?? undefined }}
+          params={{
+            q: term || undefined,
+            status: statusFilter ?? undefined,
+            sheet: sheetFilter ?? undefined,
+            project: projectFilter ?? undefined,
+          }}
         />
         {cases.length === LIMIT ? (
           <p className="text-sm text-muted-foreground">Showing the newest {LIMIT} cases. Search to find older ones.</p>
