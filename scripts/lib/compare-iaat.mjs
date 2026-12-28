@@ -20,6 +20,11 @@ function judge(expected, answer) {
     const all = expected.conflict.every((e) => values.some((v) => sameNumber(v, e)))
     return answer.status === 'conflict' && sameNumber(answer.value, expected.conflict[0]) && all ? MATCH : MISMATCH
   }
+  // The firm rows prefer the company's own details (Company settings). When the test company is not the
+  // firm in the documents, the row is flagged as a conflict; the documents' value must still be a candidate.
+  if (expected.orCompanyConflict && answer.status === 'conflict') {
+    return (answer.candidates ?? []).some((c) => text(c.value) === text(expected.equals)) ? MATCH : MISMATCH
+  }
   if (expected.contains) {
     const got = text(answer.value)
     return expected.contains.every((w) => got.includes(text(w))) ? MATCH : MISMATCH
