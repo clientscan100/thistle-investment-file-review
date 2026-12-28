@@ -253,16 +253,67 @@ export async function removeMember(userId: string): Promise<ActionResult> {
 // Settings
 // ---------------------------------------------------------------------------
 
-export async function updateFirmName(input: { name: string }): Promise<ActionResult> {
-  const parsed = z.object({ name: z.string().trim().min(1).max(200) }).safeParse(input)
-  if (!parsed.success) return { ok: false, error: 'Please enter a company name.' }
+function normaliseWebsite(value: string): string | null {
+  if (value === '') return null
+  const withScheme = /^https?:\/\//i.test(value) ? value : `https://${value}`
+  try {
+    const url = new URL(withScheme)
+    if (!url.hostname.includes('.')) return null
+    return url.toString().replace(/\/$/, '')
+  } catch {
+    return null
+  }
+}
+
+const companyDetailsSchema = z.object({
+  name: z.string().trim().min(1, 'Please enter a company name.').max(200),
+  frn: z
+    .string()
+    .trim()
+    .regex(/^([0-9]{6,7})?$/, 'The FCA firm reference number (FRN) is 6 or 7 digits.')
+    .transform((value) => (value === '' ? null : value)),
+  address: z
+    .string()
+    .trim()
+    .max(500, 'The address is too long.')
+    .transform((value) => (value === '' ? null : value)),
+  phone: z
+    .string()
+    .trim()
+    .max(40)
+    .refine((value) => value === '' || /^\+?[0-9 ()\-.]{6,30}$/.test(value), 'Please enter a valid phone number, for example +44 20 7946 0000.')
+    .transform((value) => (value === '' ? null : value)),
+  website: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((value) => value === '' || normaliseWebsite(value) !== null, 'Please enter a website like www.example.co.uk.')
+    .transform(normaliseWebsite),
+})
+
+export async function updateCompanyDetails(input: {
+  name: string
+  frn: string
+  address: string
+  phone: string
+  website: string
+}): Promise<ActionResult> {
+  const parsed = companyDetailsSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Please check the company details.' }
   const ctx = await requireManager()
   if (!ctx || !isManager(ctx.membership.role)) return { ok: false, error: 'Only owners and admins can edit company details.' }
 
   const service = createServiceClient()
   const { error } = await service
     .from('companies')
-    .update({ name: parsed.data.name, updated_at: new Date().toISOString() })
+    .update({
+      name: parsed.data.name,
+      frn: parsed.data.frn,
+      address: parsed.data.address,
+      phone: parsed.data.phone,
+      website: parsed.data.website,
+      updated_at: new Date().toISOString(),
+    })
     .eq('id', ctx.membership.companyId)
   if (error) return { ok: false, error: UNEXPECTED }
   await writeAudit(service, { companyId: ctx.membership.companyId, actorUserId: ctx.user.id, eventType: 'company.details_updated' })

@@ -15,7 +15,7 @@ export default async function FirmSettingsPage({ searchParams }: { searchParams:
   const { supabase, membership } = await requireMember()
   const { data: company } = await supabase
     .from('companies')
-    .select('name, sso_enabled, sso_domain, sso_tenant_id')
+    .select('name, frn, address, phone, website, sso_enabled, sso_domain, sso_tenant_id')
     .eq('id', membership.companyId)
     .single()
 
@@ -30,7 +30,18 @@ export default async function FirmSettingsPage({ searchParams }: { searchParams:
             {
               value: 'company',
               label: 'Company',
-              content: <FirmDetailsForm initialName={company?.name ?? ''} canEdit={isManager(membership.role)} />,
+              content: (
+                <FirmDetailsForm
+                  canEdit={isManager(membership.role)}
+                  initial={{
+                    name: company?.name ?? '',
+                    frn: company?.frn ?? '',
+                    address: company?.address ?? '',
+                    phone: company?.phone ?? '',
+                    website: company?.website ?? '',
+                  }}
+                />
+              ),
             },
             {
               value: 'sign-in',

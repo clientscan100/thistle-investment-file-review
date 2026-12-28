@@ -58,13 +58,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ caseId:
   if (!body.success) return NextResponse.json({ error: 'Choose a type for each document.' }, { status: 400 })
 
   // Read through the user's own client so RLS confirms the case and documents are in their company.
-  const [{ data: kase }, { data: rows }] = await Promise.all([
+  const [{ data: kase }, { data: rows }, { data: company }] = await Promise.all([
     supabase.from('cases').select('id, clients(legal_entity_name)').eq('id', caseId).maybeSingle(),
     supabase
       .from('client_documents')
       .select('id, name, mime_type, storage_path, extraction_status, extracted_at, content_markdown, extraction_report')
       .eq('case_id', caseId)
       .order('created_at'),
+    supabase.from('companies').select('name, frn').eq('id', membership.companyId).maybeSingle(),
   ])
   if (!kase || !rows) return NextResponse.json({ error: 'Case not found.' }, { status: 404 })
 
@@ -113,7 +114,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ caseId:
       }),
     )
     const client = (kase.clients as unknown as { legal_entity_name: string } | null)?.legal_entity_name ?? 'not known'
-    const result = await fillSheet(documents, { client, previousProducts: claim.products, signal, onProgress })
+    const result = await fillSheet(documents, {
+      client,
+      company: company ? { name: company.name, frn: company.frn } : undefined,
+      previousProducts: claim.products,
+      signal,
+      onProgress,
+    })
     await writes
     const { error } = await service
       .from('case_extractions')

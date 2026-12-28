@@ -66,7 +66,12 @@ const CASE_SECTIONS: SectionId[] = [
 type Group = { id: string; title: string; productId?: string; items: SheetItem[] }
 
 function firstEvidence(groups: Group[]): Evidence | null {
-  for (const g of groups) for (const i of g.items) if (i.answer?.candidates[0]) return i.answer.candidates[0].evidence[0]
+  for (const g of groups) {
+    for (const i of g.items) {
+      const evidence = i.answer?.candidates[0]?.evidence[0]
+      if (evidence) return evidence
+    }
+  }
   return null
 }
 
