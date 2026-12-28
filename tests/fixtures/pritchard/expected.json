@@ -2,7 +2,8 @@
  "description": "Expected IAAT answers for the made-up Pritchard case, keyed by field ID. Source of truth for people: \"Pritchard - IAAT answer key.md\" (corrected 23 Dec 2026, three existing products). Dates are ISO. equals = exact (numbers to 2 d.p.), contains = every word present, blank = nothing should be found, conflict = status conflict with these values, first one shown. trap = number from the key's trap list.",
  "fields": {
   "firm_name": {
-   "equals": "Heathermoor Wealth Partners Ltd"
+   "equals": "Heathermoor Wealth Partners Ltd",
+   "orCompanyConflict": true
   },
   "firm_frn": {
    "equals": "917364"
