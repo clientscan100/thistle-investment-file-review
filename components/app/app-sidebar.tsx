@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
-import { Building2, FolderOpen, Loader2, Menu, Settings2, UserRound, Users } from 'lucide-react'
+import { Building2, CircleHelp, FolderOpen, Loader2, Menu, Settings2, UserRound, Users } from 'lucide-react'
 import { AccountMenu } from '@/components/app/account-menu'
 import { BrandMark } from '@/components/app/brand-mark'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -27,6 +27,10 @@ const SECTIONS = [
   {
     label: 'Personal',
     items: [{ href: '/dashboard/account', label: 'My account', icon: UserRound }],
+  },
+  {
+    label: 'Support',
+    items: [{ href: '/dashboard/help', label: 'Help', icon: CircleHelp }],
   },
 ]
 

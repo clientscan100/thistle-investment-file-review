@@ -73,7 +73,7 @@ export function AllCasesTable({
           <EmptyTitle>{searching ? 'No matching cases' : 'No cases yet'}</EmptyTitle>
           <EmptyDescription>
             {searching ? (
-              'Try a different search or clear the status filter.'
+              'Try a different search or clear the filters.'
             ) : (
               <>
                 Cases are added from a client. <Link href="/dashboard">Go to clients</Link>

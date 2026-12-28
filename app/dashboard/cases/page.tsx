@@ -10,6 +10,7 @@ import {
   type CaseSortKey,
 } from '@/components/cases/all-cases-table'
 import { CaseFormDialog } from '@/components/cases/case-form-dialog'
+import { ProjectFilter, type ProjectFilterGroup } from '@/components/cases/project-filter'
 import { isManager, requireMember } from '@/lib/auth/session'
 import { shownStatus } from '@/lib/documents/running'
 import { cn } from '@/lib/utils'
@@ -21,7 +22,15 @@ const SORT_KEYS = ['case', 'client', 'documents', 'status', 'added'] as const
 const STATUSES = ['reading', 'failed', 'read', 'empty'] as const
 const STATUS_ORDER: Record<CaseReadStatus, number> = { failed: 0, reading: 1, read: 2, empty: 3 }
 
-type Search = { q?: string | string[]; sort?: string | string[]; dir?: string | string[]; status?: string | string[] }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+type Search = {
+  q?: string | string[]
+  sort?: string | string[]
+  dir?: string | string[]
+  status?: string | string[]
+  project?: string | string[]
+}
 
 function caseStatus(statuses: string[]): CaseReadStatus {
   if (statuses.length === 0) return 'empty'
@@ -50,6 +59,8 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   const raw = await searchParams
   const term = (typeof raw.q === 'string' ? raw.q : '').trim().slice(0, 100)
   const statusFilter = (STATUSES as readonly string[]).includes(raw.status as string) ? (raw.status as CaseReadStatus) : null
+  const projectParam = typeof raw.project === 'string' ? raw.project : ''
+  const projectFilter = projectParam === 'none' || UUID.test(projectParam) ? projectParam : null
   const { key: sortKey, dir } = parseSort(raw.sort, raw.dir, SORT_KEYS, { key: 'added', dir: 'desc' })
 
   let query = supabase
@@ -71,6 +82,9 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
     if (projects?.length) filters.push(`project_id.in.(${projects.map((p) => p.id).join(',')})`)
     query = query.or(filters.join(','))
   }
+
+  if (projectFilter === 'none') query = query.is('project_id', null)
+  else if (projectFilter) query = query.eq('project_id', projectFilter)
 
   const [{ data: cases, error }, { data: clientOptions }, { data: projectOptions }] = await Promise.all([
     query,
@@ -105,6 +119,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
     const params = new URLSearchParams()
     if (term) params.set('q', term)
     if (status) params.set('status', status)
+    if (projectFilter) params.set('project', projectFilter)
     if (raw.sort) params.set('sort', sortKey)
     if (raw.dir) params.set('dir', dir)
     const search = params.toString()
@@ -119,6 +134,28 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
       count: counts[s],
     })),
   ]
+
+  const clientNames = new Map((clientOptions ?? []).map((c) => [c.id, c.legal_entity_name]))
+  const projectLabels = new Map<string, string>()
+  const groupsByClient = new Map<string, ProjectFilterGroup>()
+  for (const p of projectOptions ?? []) {
+    const clientName = clientNames.get(p.client_id) ?? 'Other'
+    projectLabels.set(p.id, `${p.project_ref} · ${clientName}`)
+    const group: ProjectFilterGroup = groupsByClient.get(p.client_id) ?? { clientName, projects: [] }
+    group.projects.push({ id: p.id, ref: p.project_ref })
+    groupsByClient.set(p.client_id, group)
+  }
+  const projectGroups = [...groupsByClient.values()].sort((a, b) =>
+    a.clientName.localeCompare(b.clientName, undefined, { sensitivity: 'base' }),
+  )
+  const projectUnknown = projectFilter !== null && projectFilter !== 'none' && !projectLabels.has(projectFilter)
+  const projectLabel =
+    projectFilter === null
+      ? 'All projects'
+      : projectFilter === 'none'
+        ? 'No project'
+        : (projectLabels.get(projectFilter) ?? 'Project not found')
+  const showProjectFilter = (projectOptions?.length ?? 0) > 0 || projectFilter !== null
 
   return (
     <>
@@ -138,35 +175,52 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           placeholder="Search by case, client or project"
           initialQuery={term}
         />
-        <nav aria-label="Filter cases by status" className="flex flex-wrap gap-2">
-          {chips.map((chip) => {
-            const active = chip.status === statusFilter
-            return (
-              <Link
-                key={chip.label}
-                href={hrefFor(chip.status)}
-                replace
-                aria-current={active ? 'true' : undefined}
-                className={cn(
-                  'inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors',
-                  active
-                    ? 'border-brand bg-brand text-brand-foreground'
-                    : 'border-border bg-card text-foreground hover:bg-brand-muted',
-                )}
-              >
-                {chip.label}
-                <span className={cn('text-xs', active ? 'text-brand-foreground/80' : 'text-muted-foreground')}>{chip.count}</span>
-              </Link>
-            )
-          })}
-        </nav>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav aria-label="Filter cases by status" className="flex flex-wrap gap-2">
+            {chips.map((chip) => {
+              const active = chip.status === statusFilter
+              return (
+                <Link
+                  key={chip.label}
+                  href={hrefFor(chip.status)}
+                  replace
+                  aria-current={active ? 'true' : undefined}
+                  className={cn(
+                    'inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors',
+                    active
+                      ? 'border-brand bg-brand text-brand-foreground'
+                      : 'border-border bg-card text-foreground hover:bg-brand-muted',
+                  )}
+                >
+                  {chip.label}
+                  <span className={cn('text-xs', active ? 'text-brand-foreground/80' : 'text-muted-foreground')}>{chip.count}</span>
+                </Link>
+              )
+            })}
+          </nav>
+          {showProjectFilter ? (
+            <ProjectFilter
+              path="/dashboard/cases"
+              params={{
+                q: term || undefined,
+                status: statusFilter ?? undefined,
+                sort: raw.sort ? sortKey : undefined,
+                dir: raw.dir ? dir : undefined,
+              }}
+              value={projectFilter ?? 'all'}
+              currentLabel={projectLabel}
+              groups={projectGroups}
+              unknown={projectUnknown}
+            />
+          ) : null}
+        </div>
         <AllCasesTable
-          searching={term !== '' || statusFilter !== null}
+          searching={term !== '' || statusFilter !== null || projectFilter !== null}
           canDelete={isManager(membership.role)}
           cases={rows}
           sort={sortKey}
           dir={dir}
-          params={{ q: term || undefined, status: statusFilter ?? undefined }}
+          params={{ q: term || undefined, status: statusFilter ?? undefined, project: projectFilter ?? undefined }}
         />
         {cases.length === LIMIT ? (
           <p className="text-sm text-muted-foreground">Showing the newest {LIMIT} cases. Search to find older ones.</p>
