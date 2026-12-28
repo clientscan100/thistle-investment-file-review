@@ -87,10 +87,10 @@ export default async function HelpPage() {
           <HelpSection id="documents" title="Uploading and reading documents">
             <p>
               You can upload PDF, Word (.docx), image (PNG, JPG or WebP) and text (.txt) files. Each file can be up to
-              25 MB, and you can add up to 25 files at a time.
+              25 MB and you can add up to 25 files at a time.
             </p>
             <p>
-              FileTrace starts reading each file as soon as it is uploaded, and a progress bar shows how far it has got.
+              FileTrace starts reading each file as soon as it is uploaded and a progress bar shows how far it has got.
               The case shows one of these:
             </p>
             <HelpTerms
@@ -106,7 +106,7 @@ export default async function HelpPage() {
             />
             <p>
               Open a document to see what FileTrace read from it. Sections it was less sure about are listed under{' '}
-              <strong>Needs checking</strong>, pages that are only images are listed as <strong>Image-only pages</strong>,
+              <strong>Needs checking</strong>, pages that are only images are listed as <strong>Image-only pages</strong>
               and anything it could not read is listed under <strong>Could not be extracted</strong>. Use{' '}
               <strong>Read again</strong> to have a document read a second time.
             </p>
@@ -162,13 +162,13 @@ export default async function HelpPage() {
               ]}
             />
             <p>
-              Each answer shows the file and page it came from, and you can open the original. In a section you can
-              accept every answer that was found in one place with no warnings in one go. You are asked to confirm first,
+              Each answer shows the file and page it came from and you can open the original. In a section you can
+              accept every answer that was found in one place with no warnings in one go. You are asked to confirm first
               and each answer can be undone.
             </p>
             <p>
               <strong>Download Excel</strong> gives you the filled-in IAAT workbook, including a Recommendation Summary
-              tab. If some answers are still unchecked you are asked to confirm, and they are included as FileTrace found
+              tab. If some answers are still unchecked you are asked to confirm and they are included as FileTrace found
               them.
             </p>
             <p>

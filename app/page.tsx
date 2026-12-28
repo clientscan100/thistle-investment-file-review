@@ -9,7 +9,7 @@ import { getRequestUser } from '@/lib/auth/session'
 
 export const metadata: Metadata = {
   description:
-    'See how FileTrace reads investment advice files, scores how reliable each section is, and lists what needs checking.',
+    'See how FileTrace reads investment advice files, scores how reliable each section is and lists what needs checking.',
   alternates: { canonical: '/' },
   robots: { index: true, follow: true },
 }
@@ -18,7 +18,7 @@ const STEPS = [
   { title: 'Upload', text: 'Drop the PDF, Word, image or text files into the client’s case.' },
   { title: 'Check the reading', text: 'Every page is read and checked against the file’s own text. Anything unclear is marked, so you only look where it matters.' },
   { title: 'Generate the assessment', text: 'One click fills in the Investment Advice Assessment (IAAT) from the case’s documents.' },
-  { title: 'Review and download', text: 'Each answer shows the page it came from, and conflicts are left for you to decide. Then download the finished workbook.' },
+  { title: 'Review and download', text: 'Each answer shows the page it came from and conflicts are left for you to decide. Then download the finished workbook.' },
 ]
 
 export default async function Home() {
@@ -47,7 +47,7 @@ export default async function Home() {
               Investment file review, from client file to clear results
             </h1>
             <p className="text-lg leading-relaxed text-muted-foreground text-pretty">
-              FileTrace reads the documents in a client’s case and shows you what it found, how sure it is, and what still
+              FileTrace reads the documents in a client’s case and shows you what it found, how sure it is and what still
               needs a person to check.
             </p>
           </div>
