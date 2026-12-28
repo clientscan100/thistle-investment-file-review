@@ -30,6 +30,14 @@ export type DocumentRow = {
   createdAt: string
 }
 
+/** Failed reads first, then documents with sections to check or not extracted, then reading, then clean. */
+function triageRank(d: DocumentRow) {
+  if (d.status === 'failed') return 0
+  if (d.status === 'done' && ((d.toCheck ?? 0) > 0 || d.gapCount > 0)) return 1
+  if (d.status === 'pending' || d.status === 'running') return 2
+  return 3
+}
+
 export function DocumentsList({ clientId, caseId, documents }: { clientId: string; caseId: string; documents: DocumentRow[] }) {
   const inProgress = documents.some((d) => d.status === 'pending' || d.status === 'running')
   const live = useCaseStatus(caseId, inProgress, (s) => documentStatusKey(s.documents), documentStatusKey(documents))
@@ -39,13 +47,16 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
     return <p className="text-sm text-muted-foreground">No documents yet.</p>
   }
 
+  // Stable sort: within each group the newest upload stays first.
+  const sorted = [...documents].sort((a, b) => triageRank(a) - triageRank(b))
+
   return (
     <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-      {documents.map((d) => (
+      {sorted.map((d) => (
         <li key={d.id} className="flex items-center hover:bg-accent/60 focus-within:bg-accent/60">
           <Link
             href={`/dashboard/clients/${clientId}/cases/${caseId}/documents/${d.id}`}
-            className="flex min-w-0 flex-1 items-center gap-4 py-3 pl-4 pr-2 focus-visible:outline-none"
+            className="group flex min-w-0 flex-1 items-center gap-4 py-3 pl-4 pr-2 focus-visible:outline-none"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-brand-muted text-brand">
               <FileText className="size-4" aria-hidden="true" />
@@ -66,8 +77,7 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
                   {d.extractedCount !== null ? <span>{d.extractedCount.toLocaleString('en-GB')} sections</span> : null}
                   {d.toCheck !== null ? (
                     d.toCheck > 0 ? (
-                      <span className="font-medium text-warning-foreground">
-                        <span aria-hidden="true">· </span>
+                      <span className="rounded-full border border-warning-foreground/30 bg-warning-muted px-2 py-0.5 text-xs font-semibold text-warning-foreground group-hover:border-warning-foreground/60">
                         {d.toCheck.toLocaleString('en-GB')} to check
                       </span>
                     ) : (

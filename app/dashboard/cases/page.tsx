@@ -14,8 +14,7 @@ import { FilterChips } from '@/components/cases/filter-chips'
 import type { SheetState } from '@/components/cases/iaat-callout'
 import { ProjectFilter, type ProjectFilterGroup } from '@/components/cases/project-filter'
 import { isManager, requireMember } from '@/lib/auth/session'
-import { shownStatus } from '@/lib/documents/running'
-import { isSheetRunning } from '@/lib/iaat/running'
+import { caseReadStatus, caseSheet, type CaseDocumentStatus, type CaseExtraction } from '@/lib/cases/summary'
 
 export const metadata = { title: 'Cases' }
 
@@ -37,21 +36,6 @@ type Search = {
   project?: string | string[]
 }
 
-type CaseExtraction = { status: string; started_at: string | null }
-
-function caseSheet(extraction: CaseExtraction | CaseExtraction[] | null): SheetState {
-  const row = Array.isArray(extraction) ? extraction[0] : extraction
-  if (!row) return 'none'
-  if (isSheetRunning(row.status, row.started_at)) return 'running'
-  return row.status === 'done' ? 'done' : 'failed'
-}
-
-function caseStatus(statuses: string[]): CaseReadStatus {
-  if (statuses.length === 0) return 'empty'
-  if (statuses.includes('failed')) return 'failed'
-  if (statuses.some((s) => s === 'pending' || s === 'running')) return 'reading'
-  return 'read'
-}
 
 function compare(a: AllCasesRow, b: AllCasesRow, key: CaseSortKey) {
   switch (key) {
@@ -111,7 +95,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   if (error) throw new Error(`Could not load cases: ${error.message}`)
 
   const all: AllCasesRow[] = cases.map((c) => {
-    const docs = (c.client_documents as unknown as { extraction_status: string; extracted_at: string | null; created_at: string }[]) ?? []
+    const docs = (c.client_documents as unknown as CaseDocumentStatus[]) ?? []
     return {
       id: c.id,
       caseRef: c.case_ref,
@@ -119,8 +103,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
       clientName: (c.clients as unknown as { legal_entity_name: string } | null)?.legal_entity_name ?? '—',
       projectRef: (c.projects as unknown as { project_ref: string } | null)?.project_ref ?? null,
       documentCount: docs.length,
-      // A read that stopped or never started counts as failed, so the case is not shown as reading forever.
-      status: caseStatus(docs.map((d) => shownStatus(d.extraction_status, d.extracted_at, null, d.created_at).status)),
+      status: caseReadStatus(docs),
       sheet: caseSheet(c.case_extractions as unknown as CaseExtraction | CaseExtraction[] | null),
       createdAt: c.created_at,
     }

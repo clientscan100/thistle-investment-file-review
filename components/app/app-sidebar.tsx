@@ -34,8 +34,13 @@ const SECTIONS = [
   },
 ]
 
+// Case pages live under /dashboard/clients/[id]/cases/..., but belong to Cases in the menu.
+const CLIENT_CASE_PAGE = /^\/dashboard\/clients\/[^/]+\/cases(\/|$)/
+
 function isActive(pathname: string, href: string) {
-  if (href === '/dashboard') return pathname === '/dashboard' || pathname.startsWith('/dashboard/clients')
+  const onCasePage = CLIENT_CASE_PAGE.test(pathname)
+  if (href === '/dashboard') return pathname === '/dashboard' || (pathname.startsWith('/dashboard/clients') && !onCasePage)
+  if (href === '/dashboard/cases' && onCasePage) return true
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
