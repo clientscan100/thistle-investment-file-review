@@ -30,7 +30,7 @@ export function DemoVideo({ describedBy }: { describedBy: string }) {
         controls={started}
         tabIndex={started ? 0 : -1}
         onPlay={() => setStarted(true)}
-        aria-label="FileTrace demo video, 26 seconds, no sound"
+        aria-label="FileTrace demo video, 54 seconds, no sound"
         aria-describedby={describedBy}
       />
       {!started ? (
@@ -42,7 +42,7 @@ export function DemoVideo({ describedBy }: { describedBy: string }) {
           <span className="flex items-center gap-3 rounded-full bg-primary px-5 py-2.5 text-base font-medium transition-colors group-hover:bg-brand md:px-6 md:py-4 text-primary-foreground shadow-lg">
             <Play className="size-5 fill-current" aria-hidden="true" />
             Watch the demo
-            <span className="tabular-nums text-primary-foreground/80">0:26</span>
+            <span className="tabular-nums text-primary-foreground/80">0:54</span>
           </span>
         </button>
       ) : null}
