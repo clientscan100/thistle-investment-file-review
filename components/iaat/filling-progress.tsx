@@ -12,7 +12,7 @@ export function FillingProgress({ caseId, progress: rendered }: { caseId: string
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-card px-5 py-6">
       <p role="status" className="text-sm">
-        Filling in the sheet. This page updates when it is finished, and you can leave it and come back.
+        Filling in the sheet. This page updates when it is finished and you can leave it and come back.
       </p>
       <div className="flex max-w-md flex-col gap-1.5">
         <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">

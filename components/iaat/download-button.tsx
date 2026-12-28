@@ -94,7 +94,7 @@ export function DownloadButton({
             <AlertDialogTitle>Download before everything is checked?</AlertDialogTitle>
             <AlertDialogDescription>
               {unchecked} {unchecked === 1 ? 'answer has' : 'answers have'} not been accepted or changed yet
-              {toDecide > 0 ? `, and ${toDecide} ${toDecide === 1 ? 'needs' : 'need'} a decision` : ''}. Unchecked answers are
+              {toDecide > 0 ? ` and ${toDecide} ${toDecide === 1 ? 'needs' : 'need'} a decision` : ''}. Unchecked answers are
               downloaded as FileTrace found them.
             </AlertDialogDescription>
           </AlertDialogHeader>
