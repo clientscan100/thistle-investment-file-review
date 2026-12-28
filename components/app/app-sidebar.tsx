@@ -7,6 +7,8 @@ import { Building2, CircleHelp, FolderOpen, Loader2, Menu, Settings2, UserRound,
 import { AccountMenu } from '@/components/app/account-menu'
 import { BrandMark } from '@/components/app/brand-mark'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import type { RunningCase } from '@/lib/attention'
 import { cn } from '@/lib/utils'
 
 const SECTIONS = [
@@ -51,11 +53,28 @@ type Identity = {
   role: string
   /** Documents being read and assessments generating, across the company. */
   runningCount: number
+  /** Which cases that work belongs to. */
+  runningCases: RunningCase[]
   /** Documents or assessments that failed and need someone to retry them. */
   attentionCount: number
 }
 
-function NavIndicator({ running, attention }: { running: number; attention: number }) {
+function runningLabel(c: RunningCase) {
+  const parts: string[] = []
+  if (c.sheet) parts.push('filling in the sheet')
+  if (c.documents > 0) parts.push(c.documents === 1 ? 'reading 1 document' : `reading ${c.documents} documents`)
+  return `${c.caseRef}: ${parts.join(', ')}`
+}
+
+function NavIndicator({
+  running,
+  attention,
+  runningCases,
+}: {
+  running: number
+  attention: number
+  runningCases: RunningCase[]
+}) {
   if (attention > 0) {
     return (
       <span className="ml-auto rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-destructive-foreground">
@@ -66,11 +85,29 @@ function NavIndicator({ running, attention }: { running: number; attention: numb
   }
   if (running > 0) {
     return (
-      <span className="ml-auto flex items-center gap-1.5 text-xs text-sidebar-foreground/75">
-        <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-        {running}
-        <span className="sr-only"> {running === 1 ? 'item running' : 'items running'}</span>
-      </span>
+      <TooltipProvider delayDuration={200}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-sidebar-foreground/75">
+              <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              {running}
+              <span className="sr-only">
+                {' '}
+                {running === 1 ? 'item running' : 'items running'}
+                {runningCases.length > 0 ? `: ${runningCases.map(runningLabel).join('; ')}` : ''}
+              </span>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="right" className="max-w-72">
+            <p className="font-medium">Running now</p>
+            <ul className="mt-1 flex flex-col gap-0.5">
+              {runningCases.map((c) => (
+                <li key={c.caseId}>{runningLabel(c)}</li>
+              ))}
+            </ul>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     )
   }
   return null
@@ -120,7 +157,11 @@ function MenuBody({ identity, onNavigate }: { identity: Identity; onNavigate?: (
                         <item.icon className={cn('size-4 shrink-0', active && 'text-sidebar-indicator')} aria-hidden="true" />
                         {item.label}
                         {item.href === '/dashboard/cases' ? (
-                          <NavIndicator running={identity.runningCount} attention={identity.attentionCount} />
+                          <NavIndicator
+                            running={identity.runningCount}
+                            attention={identity.attentionCount}
+                            runningCases={identity.runningCases}
+                          />
                         ) : null}
                       </Link>
                     </li>
