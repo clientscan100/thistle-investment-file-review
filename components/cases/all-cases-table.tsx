@@ -24,7 +24,7 @@ const SHEET_STYLE: Record<SheetState, { icon: typeof CheckCircle2; className: st
   done: { icon: ClipboardCheck, className: 'text-success' },
 }
 
-function SheetCell({ sheet, hasDocuments }: { sheet: SheetState; hasDocuments: boolean }) {
+export function SheetCell({ sheet, hasDocuments }: { sheet: SheetState; hasDocuments: boolean }) {
   if (sheet === 'none' && !hasDocuments) return <span className="text-muted-foreground">—</span>
   const { icon: Icon, className } = SHEET_STYLE[sheet]
   return (
@@ -63,7 +63,7 @@ const STATUS_STYLE: Record<CaseReadStatus, { icon: typeof CheckCircle2; classNam
   read: { icon: CheckCircle2, className: 'text-success' },
 }
 
-function StatusCell({ status }: { status: CaseReadStatus }) {
+export function StatusCell({ status }: { status: CaseReadStatus }) {
   const { icon: Icon, className } = STATUS_STYLE[status]
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-sm font-medium', className)}>

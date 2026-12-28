@@ -8,6 +8,7 @@ import { ProjectFormDialog } from '@/components/cases/project-form-dialog'
 import { ClientFormDialog } from '@/components/clients/client-form-dialog'
 import { ClientMoreMenu } from '@/components/clients/delete-client-button'
 import { isManager, requireMember } from '@/lib/auth/session'
+import { caseReadStatus, caseSheet, type CaseDocumentStatus, type CaseExtraction } from '@/lib/cases/summary'
 import { getFormatters } from '@/lib/auth/profile'
 
 export const metadata = { title: 'Client' }
@@ -42,15 +43,15 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     supabase.from('projects').select('id, project_ref').eq('client_id', id).order('project_ref'),
     supabase
       .from('cases')
-      .select('id, case_ref, project_id, created_at')
+      .select('id, case_ref, project_id, created_at, case_extractions(status, started_at)')
       .eq('client_id', id)
       .order('created_at', { ascending: false }),
-    supabase.from('client_documents').select('case_id').eq('client_id', id),
+    supabase.from('client_documents').select('case_id, extraction_status, extracted_at, created_at').eq('client_id', id),
   ])
   if (!client) notFound()
 
-  const counts = new Map<string, number>()
-  for (const d of docs ?? []) counts.set(d.case_id, (counts.get(d.case_id) ?? 0) + 1)
+  const docsByCase = new Map<string, CaseDocumentStatus[]>()
+  for (const d of docs ?? []) docsByCase.set(d.case_id, [...(docsByCase.get(d.case_id) ?? []), d])
 
   const details: { label: string; value: React.ReactNode }[] = [
     { label: 'Client reference number', value: client.reference },
@@ -116,13 +117,18 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             clientId={client.id}
             projects={projects ?? []}
             canDelete={isManager(membership.role)}
-            cases={(cases ?? []).map((c) => ({
-              id: c.id,
-              caseRef: c.case_ref,
-              projectId: c.project_id,
-              documentCount: counts.get(c.id) ?? 0,
-              createdAt: c.created_at,
-            }))}
+            cases={(cases ?? []).map((c) => {
+              const caseDocs = docsByCase.get(c.id) ?? []
+              return {
+                id: c.id,
+                caseRef: c.case_ref,
+                projectId: c.project_id,
+                documentCount: caseDocs.length,
+                status: caseReadStatus(caseDocs),
+                sheet: caseSheet(c.case_extractions as unknown as CaseExtraction | CaseExtraction[] | null),
+                createdAt: c.created_at,
+              }
+            })}
           />
         </section>
       </div>
