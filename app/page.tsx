@@ -15,9 +15,10 @@ export const metadata: Metadata = {
 }
 
 const STEPS = [
-  { title: 'Upload', text: 'Drop a PDF, Word file, image or text file into the client’s case.' },
-  { title: 'See the results', text: 'The results open when the file has been read, with an estimated accuracy score for every section.' },
-  { title: 'Check what matters', text: 'Gaps are listed, and unclear sections are marked so you know what to compare with the original.' },
+  { title: 'Upload', text: 'Drop the PDF, Word, image or text files into the client’s case.' },
+  { title: 'Check the reading', text: 'Every page is read and checked against the file’s own text. Anything unclear is marked, so you only look where it matters.' },
+  { title: 'Generate the assessment', text: 'One click fills in the Investment Advice Assessment (IAAT) from the case’s documents.' },
+  { title: 'Review and download', text: 'Each answer shows the page it came from, and conflicts are left for you to decide. Then download the finished workbook.' },
 ]
 
 export default async function Home() {
@@ -69,7 +70,7 @@ export default async function Home() {
             ))}
           </ol>
           <p className="text-sm text-muted-foreground">
-            The video uses made-up data and has no sound. Reading time is shortened.
+            The video uses made-up data and has no sound. Reading and generating times are shortened.
           </p>
         </section>
       </main>
