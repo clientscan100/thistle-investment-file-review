@@ -11,7 +11,19 @@ export type AttentionCase = {
   count: number
 }
 
+export type RunningCase = {
+  caseId: string
+  clientId: string
+  caseRef: string
+  /** Documents of this case still being read. */
+  documents: number
+  /** Whether the case's assessment sheet is being filled in. */
+  sheet: boolean
+}
+
 export type Attention = {
+  /** Each case with work still running, so the sidebar can name them. */
+  runningCases: RunningCase[]
   failedDocuments: AttentionCase[]
   readingDocuments: AttentionCase[]
   runningSheets: AttentionCase[]
@@ -73,7 +85,19 @@ export const getAttention = cache(async function getAttention(supabase: Supabase
     else failedSheets.push(row)
   }
 
+  const running = new Map<string, RunningCase>()
+  const runningEntry = (row: { caseId: string; clientId: string; caseRef: string }) => {
+    const existing = running.get(row.caseId)
+    if (existing) return existing
+    const created = { ...row, documents: 0, sheet: false }
+    running.set(row.caseId, created)
+    return created
+  }
+  for (const row of readingDocs) runningEntry(row).documents += 1
+  for (const row of runningSheets) runningEntry(row).sheet = true
+
   const attention = {
+    runningCases: [...running.values()],
     failedDocuments: group(failedDocs),
     readingDocuments: group(readingDocs),
     runningSheets: group(runningSheets),

@@ -22,6 +22,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           userEmail={user.email ?? ''}
           role={membership.role}
           runningCount={attention.runningTotal}
+          runningCases={attention.runningCases}
           attentionCount={attention.attentionTotal}
         />
         <main id="main-content" className="flex min-w-0 flex-1 flex-col">
