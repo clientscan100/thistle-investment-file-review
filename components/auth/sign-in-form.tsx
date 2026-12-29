@@ -13,7 +13,9 @@ import { createClient } from '@/lib/supabase/client'
 function friendlyError(code: string | undefined, status: number | undefined) {
   if (code === 'email_not_confirmed') return 'Please confirm your email address first. Check your inbox for the link.'
   if (status === 429 || code === 'over_request_rate_limit') return 'Too many attempts. Please wait a minute and try again.'
-  if (code === 'invalid_credentials') return 'Invalid email or password.'
+  if (code === 'invalid_credentials') {
+    return "That email and password don't match. Use the eye icon to check what you typed, or choose Continue with Microsoft if your company uses it."
+  }
   return 'Something went wrong signing you in. Please try again.'
 }
 
