@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,28 +17,70 @@ function friendlyError(code: string | undefined, status: number | undefined) {
   return 'Something went wrong signing you in. Please try again.'
 }
 
+const SIGN_IN_TIMEOUT_MS = 20_000
+const SLOW_REDIRECT_MS = 8_000
+
+function reportTiming(phase: string, timings: { signInMs?: number; sinceSubmitMs?: number }) {
+  const body = JSON.stringify({ phase, ...timings })
+  try {
+    if (navigator.sendBeacon?.('/api/auth/sign-in-timing', new Blob([body], { type: 'application/json' }))) return
+    void fetch('/api/auth/sign-in-timing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      keepalive: true,
+    }).catch(() => {})
+  } catch {}
+}
+
 export function SignInForm({ next, initialError }: { next: string; initialError: string | null }) {
-  const router = useRouter()
   const [error, setError] = useState<string | null>(initialError)
   const [loading, setLoading] = useState(false)
+  const [redirectSlow, setRedirectSlow] = useState(false)
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     setLoading(true)
     setError(null)
+    setRedirectSlow(false)
+    const startedAt = performance.now()
     const supabase = createClient()
-    const { error } = await supabase.auth.signInWithPassword({
-      email: String(form.get('email') ?? '').trim(),
-      password: String(form.get('password') ?? ''),
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const timedOut = new Promise<'timeout'>((resolve) => {
+      timeoutId = setTimeout(() => resolve('timeout'), SIGN_IN_TIMEOUT_MS)
     })
-    if (error) {
+    const result = await Promise.race([
+      supabase.auth.signInWithPassword({
+        email: String(form.get('email') ?? '').trim(),
+        password: String(form.get('password') ?? ''),
+      }),
+      timedOut,
+    ])
+    clearTimeout(timeoutId)
+    const signInMs = performance.now() - startedAt
+
+    if (result === 'timeout') {
+      reportTiming('sign_in_slow', { signInMs })
       setLoading(false)
-      setError(friendlyError(error.code, error.status))
+      setError('Signing in is taking much longer than usual. Close any other FileTrace tabs, then try again.')
       return
     }
-    router.replace(next)
-    router.refresh()
+    if (result.error) {
+      reportTiming('failed', { signInMs })
+      setLoading(false)
+      setError(friendlyError(result.error.code, result.error.status))
+      return
+    }
+
+    reportTiming('signed_in', { signInMs })
+    setTimeout(() => {
+      reportTiming('redirect_slow', { signInMs, sinceSubmitMs: performance.now() - startedAt })
+      setRedirectSlow(true)
+    }, SLOW_REDIRECT_MS)
+    // A full page load picks up the new session cookies directly, rather than relying on a client-side refresh.
+    window.location.assign(next)
   }
 
   return (
@@ -47,6 +88,18 @@ export function SignInForm({ next, initialError }: { next: string; initialError:
       {error ? (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {redirectSlow ? (
+        <Alert role="status">
+          <AlertDescription>
+            <span>
+              {"You're signed in, but opening FileTrace is taking longer than usual. "}
+              <a href={next} className="font-medium text-primary underline underline-offset-4">
+                Continue to FileTrace
+              </a>
+            </span>
+          </AlertDescription>
         </Alert>
       ) : null}
       <MicrosoftButton next={next} onError={setError} />
