@@ -53,7 +53,18 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
   const sorted = [...documents].sort((a, b) => triageRank(a) - triageRank(b))
 
   return (
-    <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+    <div aria-hidden="true" className="hidden items-center border-b border-border bg-muted/50 text-xs font-medium uppercase tracking-wide text-muted-foreground sm:flex">
+      <span className="flex min-w-0 flex-1 items-center gap-4 py-2 pl-4 pr-2">
+        <span className="flex-1">Document</span>
+        <span>Contents</span>
+        <span className="w-20 text-right">Status</span>
+      </span>
+      <span className="shrink-0 pr-3">
+        <span className="block w-10" />
+      </span>
+    </div>
+    <ul className="flex flex-col divide-y divide-border">
       {sorted.map((d) => (
         <li key={d.id} className="flex items-center hover:bg-accent/60 focus-within:bg-accent/60">
           <Link
@@ -71,7 +82,7 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
               {d.status === 'running' ? <ReadingProgress progress={liveProgress(d)} documentName={d.name} className="mt-2 max-w-md" /> : null}
             </span>
             <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
-              <span className="sm:order-2 sm:flex sm:w-16 sm:justify-end">
+              <span className="sm:order-2 sm:flex sm:w-20 sm:justify-end">
                 <ExtractionStatusBadge status={d.status} />
               </span>
               {d.status === 'done' ? (
@@ -122,5 +133,6 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
         </li>
       ))}
     </ul>
+    </div>
   )
 }
