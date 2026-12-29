@@ -94,7 +94,7 @@ export type ExtractionMethod = 'docx' | 'pdf' | 'image' | 'text'
 export type ExtractionStats = {
   overallConfidence: number
   blocks: number
-  /** Blocks below the review threshold. */
+  /** Blocks that need checking (see checkReason). Older reports used a wider rule. */
   reviewBlocks: number
   gaps: number
   characters: number
@@ -135,7 +135,7 @@ export function verificationLabel(verification: Verification, method: Extraction
     case 'mismatch':
       return 'Mismatch'
     case 'ai_read_unverified':
-      return 'AI read - not verified'
+      return 'Read from image - not checked against text'
     case 'image_described':
       return 'Image - described by AI'
   }
@@ -163,9 +163,42 @@ export const GAP_ADVICE: Record<GapKind, string> = {
   other: 'Check this against the original file.',
 }
 
-/** A section the adviser should look at: it did not match the file's text, or only the AI has read it. */
-export function needsChecking(block: Pick<ExtractedBlock, 'verification'>) {
-  return block.verification === 'mismatch' || block.verification === 'ai_read_unverified'
+type CheckableBlock = Pick<ExtractedBlock, 'verification' | 'kind' | 'markdown'>
+
+/** Why a section is waiting for a person: it disagrees with the file, or it was read from an image and holds data. */
+export type CheckReason = 'mismatch' | 'image_read'
+
+const DATA_KINDS: ReadonlySet<BlockKind> = new Set(['table', 'form_field', 'signature'])
+const LABEL_KINDS: ReadonlySet<BlockKind> = new Set(['heading', 'header_footer'])
+
+/**
+ * True when a section read from an image could change the review: a table, form field or signature,
+ * or any other section with a figure in it. Headings, headers and footers never count.
+ */
+export function holdsData(block: Pick<ExtractedBlock, 'kind' | 'markdown'>) {
+  if (LABEL_KINDS.has(block.kind)) return false
+  return DATA_KINDS.has(block.kind) || /[0-9]/.test(block.markdown)
+}
+
+/** Must stay in step with public.document_open_checks (supabase/migrations/015_open_checks.sql). */
+export function checkReason(block: CheckableBlock): CheckReason | null {
+  if (block.verification === 'mismatch') return 'mismatch'
+  if (block.verification === 'ai_read_unverified' && holdsData(block)) return 'image_read'
+  return null
+}
+
+/** A section the adviser should look at. */
+export function needsChecking(block: CheckableBlock) {
+  return checkReason(block) !== null
+}
+
+/** Open checks per document, as stored in client_documents.open_checks. */
+export type OpenChecks = { mismatch: number; image: number }
+
+export function parseOpenChecks(value: unknown): OpenChecks | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const { mismatch, image } = value as Record<string, unknown>
+  return { mismatch: Number(mismatch) || 0, image: Number(image) || 0 }
 }
 
 /** A section someone has compared with the original file and signed off. */
@@ -187,7 +220,7 @@ export function parseBlockChecks(value: unknown): BlockChecks {
 }
 
 /** A section that needs checking and nobody has checked yet. */
-export function isOpenToCheck(block: Pick<ExtractedBlock, 'id' | 'verification'>, checks: BlockChecks) {
+export function isOpenToCheck(block: CheckableBlock & Pick<ExtractedBlock, 'id'>, checks: BlockChecks) {
   return needsChecking(block) && !checks[String(block.id)]
 }
 
@@ -224,7 +257,7 @@ export function normalizeReport(report: ExtractionReport): ExtractionReport {
   return { ...report, blocks }
 }
 
-type Weighted = Pick<ExtractedBlock, 'confidence' | 'markdown' | 'source' | 'verification'>
+type Weighted = Pick<ExtractedBlock, 'confidence' | 'markdown' | 'source' | 'verification' | 'kind'>
 
 const MIN_WEIGHT = 20
 

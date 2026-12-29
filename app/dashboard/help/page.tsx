@@ -105,8 +105,10 @@ export default async function HelpPage() {
               ]}
             />
             <p>
-              Open a document to see what FileTrace read from it. Sections it was less sure about are listed under{' '}
-              <strong>Needs checking</strong>, pages that are only images are listed as <strong>Image-only pages</strong>
+              Open a document to see what FileTrace read from it. Under <strong>Needs checking</strong> it lists sections
+              that don&apos;t match the file&apos;s own text, and tables, form fields and figures it read from images, where
+              there is no typed text to compare them with. Headings, headers and footers read from images are shown but not
+              counted. Pages that are only images are listed as <strong>Image-only pages</strong>
               and anything it could not read is listed under <strong>Could not be extracted</strong>. Use{' '}
               <strong>Read again</strong> to have a document read a second time.
             </p>
