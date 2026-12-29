@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
+import { PasswordInput } from '@/components/auth/password-input'
 import { PasswordRules } from '@/components/auth/password-rules'
 import { signUpWithPassword } from '@/app/actions/auth'
 import { PASSWORD_MAX_BYTES, passwordProblem } from '@/lib/auth/password-policy'
@@ -69,10 +70,9 @@ export function SignUpForm({ next }: { next: string }) {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="password">Password</Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="new-password"
           required
           maxLength={PASSWORD_MAX_BYTES}
@@ -86,10 +86,9 @@ export function SignUpForm({ next }: { next: string }) {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="confirm_password">Confirm password</Label>
-        <Input
+        <PasswordInput
           id="confirm_password"
           name="confirm_password"
-          type="password"
           autoComplete="new-password"
           required
           maxLength={PASSWORD_MAX_BYTES}

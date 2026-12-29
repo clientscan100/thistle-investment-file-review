@@ -4,10 +4,10 @@ import { useId, useState, useTransition } from 'react'
 import { KeyRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { SettingsCard } from '@/components/settings/settings-card'
+import { PasswordInput } from '@/components/auth/password-input'
 import { PasswordRules } from '@/components/auth/password-rules'
 import { changePassword } from '@/app/actions/firm'
 import { PASSWORD_MAX_BYTES, passwordProblem } from '@/lib/auth/password-policy'
@@ -53,14 +53,14 @@ export function ChangePasswordForm({ hasPassword, email, name }: { hasPassword: 
       >
         <div className="flex flex-col gap-2">
           <Label htmlFor={newId}>New password</Label>
-          <Input id={newId} type="password" value={password} maxLength={PASSWORD_MAX_BYTES} autoComplete="new-password" aria-describedby={`${newId}-rules`} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput id={newId} value={password} maxLength={PASSWORD_MAX_BYTES} autoComplete="new-password" aria-describedby={`${newId}-rules`} onChange={(e) => setPassword(e.target.value)} />
           <div id={`${newId}-rules`}>
             <PasswordRules password={password} context={{ email, name }} />
           </div>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={confirmId}>Confirm new password</Label>
-          <Input id={confirmId} type="password" value={confirm} maxLength={PASSWORD_MAX_BYTES} autoComplete="new-password" onChange={(e) => setConfirm(e.target.value)} />
+          <PasswordInput id={confirmId} value={confirm} maxLength={PASSWORD_MAX_BYTES} autoComplete="new-password" onChange={(e) => setConfirm(e.target.value)} />
         </div>
         {error ? (
           <p role="alert" className="text-sm text-destructive">
