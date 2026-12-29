@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from 'react'
-import { Download } from 'lucide-react'
+import { Download, GripHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { getDocumentUrl } from '@/app/actions/documents'
 import { PdfView } from '@/components/documents/pdf-view'
@@ -72,14 +72,83 @@ export function DocumentViewerProvider({ documentId, children }: { documentId: s
 
   const viewer = useMemo(() => ({ open, opening }), [open, opening])
 
+  const windowRef = useRef<HTMLDivElement>(null)
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
+
+  /** Moves the window, keeping at least the title bar on screen so it can always be grabbed again. */
+  const moveBy = useCallback((from: { x: number; y: number }, rect: DOMRect, dx: number, dy: number) => {
+    const grip = 120
+    const left = Math.min(Math.max(rect.left + dx, grip - rect.width), window.innerWidth - grip)
+    const top = Math.min(Math.max(rect.top + dy, 0), window.innerHeight - 56)
+    setOffset({ x: from.x + (left - rect.left), y: from.y + (top - rect.top) })
+  }, [])
+
+  const startDrag = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || (e.target as HTMLElement).closest('a, button:not([aria-label^="Move window"])')) return
+      const el = windowRef.current
+      if (!el) return
+      e.preventDefault()
+      const handle = e.currentTarget
+      const rect = el.getBoundingClientRect()
+      const from = offset
+      const startX = e.clientX
+      const startY = e.clientY
+      handle.setPointerCapture(e.pointerId)
+      const move = (ev: PointerEvent) => moveBy(from, rect, ev.clientX - startX, ev.clientY - startY)
+      const end = () => {
+        handle.removeEventListener('pointermove', move)
+        handle.removeEventListener('pointerup', end)
+        handle.removeEventListener('pointercancel', end)
+      }
+      handle.addEventListener('pointermove', move)
+      handle.addEventListener('pointerup', end)
+      handle.addEventListener('pointercancel', end)
+    },
+    [offset, moveBy],
+  )
+
+  const moveWithKeys = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      const step = e.shiftKey ? 160 : 40
+      const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key]
+      const el = windowRef.current
+      if (!delta || !el) return
+      e.preventDefault()
+      moveBy(offset, el.getBoundingClientRect(), delta[0], delta[1])
+    },
+    [offset, moveBy],
+  )
+
   return (
     <ViewerContext.Provider value={viewer}>
       {children}
-      <Dialog open={visible} onOpenChange={setVisible}>
+      {/* Not modal, so the report behind stays readable, scrollable and clickable while the file is open. */}
+      <Dialog open={visible} onOpenChange={setVisible} modal={false}>
         {file ? (
-          <DialogContent className="flex h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl">
-            <DialogHeader className="flex-row items-center justify-between gap-4 border-b py-3 pl-5 pr-12 text-left">
-              <DialogTitle className="min-w-0 truncate">{file.name}</DialogTitle>
+          <DialogContent
+            ref={windowRef}
+            style={{ left: `calc(50% + ${offset.x}px)`, top: `calc(50% + ${offset.y}px)` }}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="flex h-[85dvh] w-[min(64rem,calc(100vw-1rem))] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 shadow-2xl sm:min-h-72 sm:min-w-96 sm:max-w-[calc(100vw-1rem)] sm:resize"
+          >
+            <DialogHeader
+              onPointerDown={startDrag}
+              onDoubleClick={(e) => {
+                if (!(e.target as HTMLElement).closest('button, a')) setOffset({ x: 0, y: 0 })
+              }}
+              className="cursor-grab touch-none select-none flex-row items-center justify-between gap-3 border-b py-3 pl-3 pr-12 text-left active:cursor-grabbing"
+            >
+              <button
+                type="button"
+                onKeyDown={moveWithKeys}
+                aria-label="Move window. Use the arrow keys, or drag the title bar."
+                title="Drag to move. Double-click the title bar to put it back in the middle."
+                className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <GripHorizontal className="size-4" aria-hidden="true" />
+              </button>
+              <DialogTitle className="min-w-0 flex-1 truncate">{file.name}</DialogTitle>
               <DialogDescription className="sr-only">
                 {page !== null && file.mimeType === 'application/pdf' ? `The original uploaded file, at page ${page}.` : 'The original uploaded file.'}
               </DialogDescription>
