@@ -14,6 +14,7 @@ export function SignUpForm({ next }: { next: string }) {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -24,6 +25,10 @@ export function SignUpForm({ next }: { next: string }) {
     const problem = passwordProblem(password, { email: trimmedEmail, name: fullName })
     if (problem) {
       setError(problem)
+      return
+    }
+    if (password !== confirm) {
+      setError('The two passwords do not match.')
       return
     }
     setError(null)
@@ -78,6 +83,19 @@ export function SignUpForm({ next }: { next: string }) {
         <div id="password-rules">
           <PasswordRules password={password} context={{ email, name: fullName }} />
         </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="confirm_password">Confirm password</Label>
+        <Input
+          id="confirm_password"
+          name="confirm_password"
+          type="password"
+          autoComplete="new-password"
+          required
+          maxLength={PASSWORD_MAX_BYTES}
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+        />
       </div>
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? <Spinner /> : null}
