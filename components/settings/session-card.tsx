@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 import { LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -9,13 +8,13 @@ import { SettingsCard } from '@/components/settings/settings-card'
 import { signOut, signOutEverywhere } from '@/app/actions/firm'
 
 export function SessionCard({ email }: { email: string }) {
-  const router = useRouter()
   const [pending, startTransition] = useTransition()
 
   function run(action: () => Promise<void>) {
     startTransition(async () => {
       await action()
-      router.replace('/signin')
+      // Full page load so no cached signed-in pages or in-memory auth state survive into the next sign-in.
+      window.location.assign('/signin')
     })
   }
 
