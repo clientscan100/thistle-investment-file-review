@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { getRequestUser } from '@/lib/auth/session'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { SignInForm } from '@/components/auth/sign-in-form'
 import { safeNextPath } from '@/lib/auth/safe-next'
@@ -14,6 +16,8 @@ export default async function SignInPage({
 }) {
   const params = await searchParams
   const next = safeNextPath(params.next ?? null, '/dashboard')
+  const { user } = await getRequestUser()
+  if (user && !params.sso_error) redirect(next)
   return (
     <AuthShell
       title="Sign in"

@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 import { ChevronsUpDown, LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import { signOut } from '@/app/actions/firm'
@@ -25,7 +24,6 @@ export function AccountMenu({
   role: string
   onNavigate?: () => void
 }) {
-  const router = useRouter()
   const [pending, startTransition] = useTransition()
 
   return (
@@ -61,7 +59,8 @@ export function AccountMenu({
           onSelect={() =>
             startTransition(async () => {
               await signOut()
-              router.replace('/signin')
+              // Full page load so no cached signed-in pages or in-memory auth state survive into the next sign-in.
+              window.location.assign('/signin')
             })
           }
         >
