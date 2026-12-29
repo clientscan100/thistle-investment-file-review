@@ -108,7 +108,14 @@ export function InviteMemberDialog({ canInviteAdmin }: { canInviteAdmin: boolean
         )}
         <DialogFooter>
           {link ? (
-            <Button onClick={() => setOpen(false)}>Done</Button>
+            <Button
+              onClick={() => {
+                setOpen(false)
+                reset()
+              }}
+            >
+              Done
+            </Button>
           ) : (
             <Button type="submit" form="invite-form" disabled={pending}>
               {pending ? <Spinner /> : null}
