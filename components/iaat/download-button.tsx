@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -16,6 +16,7 @@ import {
 import { Hint } from '@/components/iaat/hint'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import type { AssessmentReviewCounts } from '@/lib/iaat/summary-sheet'
 
 const FAILED = 'The Excel file could not be downloaded. Refresh the page and try again.'
 
@@ -47,19 +48,17 @@ export function DownloadButton({
   caseId,
   variant,
   className,
-  unchecked = 0,
-  toDecide = 0,
+  reviewCounts,
 }: {
   caseId: string
   variant?: React.ComponentProps<typeof Button>['variant']
   className?: string
-  /** Answers nobody has accepted or changed yet. */
-  unchecked?: number
-  /** Answers that are conflicts, gaps or changed since they were decided. */
-  toDecide?: number
+  reviewCounts: AssessmentReviewCounts
 }) {
   const [pending, setPending] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const outstanding = reviewCounts.ready + reviewCounts.toDecide
 
   async function download() {
     setConfirming(false)
@@ -78,9 +77,10 @@ export function DownloadButton({
     <>
       <Hint label="Download the filled-in IAAT as an Excel file. Answers you have not checked are included as FileTrace found them.">
         <Button
+          ref={trigger}
           variant={variant}
           className={className}
-          onClick={() => (unchecked > 0 ? setConfirming(true) : void download())}
+          onClick={() => (outstanding > 0 ? setConfirming(true) : void download())}
           disabled={pending}
           aria-busy={pending}
         >
@@ -89,13 +89,16 @@ export function DownloadButton({
         </Button>
       </Hint>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={(event) => {
+          if (!trigger.current || trigger.current.disabled) return
+          event.preventDefault()
+          trigger.current.focus()
+        }}>
           <AlertDialogHeader>
             <AlertDialogTitle>Download before everything is checked?</AlertDialogTitle>
             <AlertDialogDescription>
-              {unchecked} {unchecked === 1 ? 'answer has' : 'answers have'} not been accepted or changed yet
-              {toDecide > 0 ? ` and ${toDecide} ${toDecide === 1 ? 'needs' : 'need'} a decision` : ''}. Unchecked answers are
-              downloaded as FileTrace found them.
+              {outstanding} {outstanding === 1 ? 'item still needs' : 'items still need'} review: {reviewCounts.ready} ready to check and{' '}
+              {reviewCounts.toDecide} needing a decision. The workbook includes these items as they currently appear in the assessment.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

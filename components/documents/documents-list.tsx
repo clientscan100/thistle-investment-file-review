@@ -53,7 +53,7 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
   const sorted = [...documents].sort((a, b) => triageRank(a) - triageRank(b))
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
+    <div id="case-documents-list" tabIndex={-1} className="scroll-mt-6 overflow-hidden rounded-lg border border-border bg-card">
     <div aria-hidden="true" className="hidden items-center border-b border-border bg-muted/50 text-xs font-medium uppercase tracking-wide text-muted-foreground sm:flex">
       <span className="flex min-w-0 flex-1 items-center gap-4 py-2 pl-4 pr-2">
         <span className="flex-1">Document</span>
@@ -75,7 +75,7 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
               <FileText className="size-4" aria-hidden="true" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-medium">{d.name}</span>
+              <span className="truncate text-sm font-medium text-primary underline decoration-primary/50 underline-offset-4 group-hover:decoration-primary group-focus-visible:decoration-2" title={d.name}>{d.name}</span>
               <span className="text-sm text-muted-foreground">
                 {fileKindLabel(d.mimeType)} · {formatBytes(d.sizeBytes)} · <DateText value={d.createdAt} />
               </span>
