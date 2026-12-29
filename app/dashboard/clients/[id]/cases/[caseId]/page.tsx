@@ -9,7 +9,7 @@ import { DocumentsList } from '@/components/documents/documents-list'
 import { DocumentUploader } from '@/components/documents/document-uploader'
 import type { ExtractionStatus } from '@/components/documents/extraction-status-badge'
 import type { ExtractionProgress } from '@/lib/documents/progress'
-import { parseBlockChecks } from '@/lib/documents/report'
+import { parseOpenChecks } from '@/lib/documents/report'
 import { shownStatus } from '@/lib/documents/running'
 import { isManager, requireMember } from '@/lib/auth/session'
 import { getFormatters } from '@/lib/auth/profile'
@@ -28,7 +28,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     supabase.from('projects').select('id, project_ref').eq('client_id', id).order('project_ref'),
     supabase
       .from('client_documents')
-      .select('id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, extracted_at, content_chars, content_truncated, created_at, gap_count, block_checks, to_check:extraction_report->stats->>reviewBlocks, extracted_count:extraction_report->stats->>blocks')
+      .select('id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, extracted_at, content_chars, content_truncated, created_at, gap_count, open_checks, extracted_count:extraction_report->stats->>blocks')
       .eq('case_id', caseId)
       .order('created_at', { ascending: false }),
     // Status only: the sheet's result can be large and is not needed here.
@@ -109,11 +109,8 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
               characterCount: d.content_chars ?? 0,
               truncated: d.content_truncated,
               extractedCount: d.extracted_count === null || d.extracted_count === undefined ? null : Number(d.extracted_count),
-              // Sections already checked by the team no longer count as waiting.
-              toCheck:
-                d.to_check === null || d.to_check === undefined
-                  ? null
-                  : Math.max(0, Number(d.to_check) - Object.keys(parseBlockChecks(d.block_checks)).length),
+              // Worked out by Postgres from the report and the sections the team has already checked.
+              toCheck: parseOpenChecks(d.open_checks),
               gapCount: d.gap_count,
               createdAt: d.created_at,
             }))}

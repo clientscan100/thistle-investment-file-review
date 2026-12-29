@@ -22,6 +22,7 @@ import { useDocumentViewer } from '@/components/documents/document-viewer'
 import {
   GAP_ADVICE,
   GAP_LABEL,
+  checkReason,
   isOlderPdfReading,
   isOpenToCheck,
   needsChecking,
@@ -105,6 +106,8 @@ export function ExtractionReportView({
   const flagged = blocks.filter(needsChecking)
   const checkedCount = flagged.filter((b) => checks[String(b.id)]).length
   const remaining = flagged.length - checkedCount
+  const openMismatches = blocks.filter((b) => checkReason(b) === 'mismatch' && !checks[String(b.id)]).length
+  const openImageReads = remaining - openMismatches
   const fromText = blocks.filter((b) => b.verification === 'from_pdf_text').length
   const imageOnlyPages = report.pages.filter((p) => p.type === 'image_only').map((p) => p.page)
   const showPageCard = report.pages.length > 0
@@ -126,14 +129,16 @@ export function ExtractionReportView({
     setTab('content')
   }
 
+  const openParts = [
+    openMismatches > 0 ? `${openMismatches.toLocaleString('en-GB')} ${openMismatches === 1 ? "doesn't" : "don't"} match the file's text` : null,
+    openImageReads > 0 ? `${openImageReads.toLocaleString('en-GB')} with data read from images` : null,
+  ].filter(Boolean)
   const needsHint =
     flagged.length === 0
       ? 'Nothing needs checking'
       : remaining === 0
         ? `All ${flagged.length.toLocaleString('en-GB')} checked. Show them`
-        : checkedCount === 0
-          ? `Mismatch, or read by AI only, out of ${blocks.length.toLocaleString('en-GB')} sections. Show them`
-          : `${checkedCount.toLocaleString('en-GB')} of ${flagged.length.toLocaleString('en-GB')} checked. Show the ${remaining.toLocaleString('en-GB')} left`
+        : `${openParts.join(' · ')}${checkedCount > 0 ? ` · ${checkedCount.toLocaleString('en-GB')} checked` : ''}. Show them`
 
   return (
     <div className="flex flex-col gap-6">
@@ -152,7 +157,7 @@ export function ExtractionReportView({
           label="Needs checking"
           value={String(remaining)}
           hint={needsHint}
-          warn={remaining > 0}
+          warn={openMismatches > 0}
           onClick={flagged.length > 0 ? showFlagged : undefined}
         />
         <Stat
@@ -174,7 +179,8 @@ export function ExtractionReportView({
                 <strong>Mismatch:</strong> a table cell was not found in the page&apos;s text. Compare it with the original.
               </p>
               <p>
-                <strong>AI read - not verified:</strong> scanned or image pages. The text was read by AI and there is nothing to check it against.
+                <strong>{verificationLabel('ai_read_unverified', method)}:</strong> text the AI read from a scan or a picture in the file. There is no typed text to compare it with.
+                Tables, form fields and anything with a figure in it are counted under Needs checking. Headings, headers and footers are shown but not counted.
               </p>
               <p>
                 <strong>Image - described by AI:</strong> a picture or chart described by AI and not checked.
@@ -504,15 +510,16 @@ function FilterBar({
   )
 }
 
-function VerificationBadge({ verification, method }: { verification: Verification; method: ExtractionMethod }) {
-  const Icon = verification === 'from_pdf_text' ? ShieldCheck : verification === 'image_described' ? ImageIcon : AlertTriangle
+function VerificationBadge({ verification, method, counted = true }: { verification: Verification; method: ExtractionMethod; counted?: boolean }) {
+  const Icon = verification === 'from_pdf_text' ? ShieldCheck : verification === 'mismatch' ? AlertTriangle : ImageIcon
+  const amber = verification === 'ai_read_unverified' && counted
   return (
     <span
       className={cn(
-        'inline-flex w-fit items-center gap-2 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap',
+        'inline-flex w-fit items-center gap-2 rounded-md border px-2.5 py-1 text-xs font-medium text-pretty',
         verification === 'mismatch' && 'border-destructive/50 bg-destructive/10 text-foreground',
-        verification === 'ai_read_unverified' && 'border-warning/40 bg-warning-muted text-warning-foreground',
-        (verification === 'from_pdf_text' || verification === 'image_described') && 'border-border bg-card text-foreground',
+        amber && 'border-warning/40 bg-warning-muted text-warning-foreground',
+        !amber && verification !== 'mismatch' && 'border-border bg-card text-foreground',
       )}
     >
       <Icon
@@ -557,11 +564,11 @@ function BlockRow({
       className={cn(
         'flex scroll-mt-40 flex-col gap-2 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:flex-row md:gap-4',
         !checked && block.verification === 'mismatch' && 'bg-destructive/5',
-        !checked && block.verification === 'ai_read_unverified' && 'bg-warning-muted/60',
+        !checked && flagged && block.verification === 'ai_read_unverified' && 'bg-warning-muted/60',
       )}
     >
       <div className="flex shrink-0 flex-row flex-wrap items-center gap-2 md:w-60 md:flex-col md:items-start md:gap-1.5">
-        <VerificationBadge verification={block.verification} method={method} />
+        <VerificationBadge verification={block.verification} method={method} counted={flagged} />
         <span
           className="text-sm text-muted-foreground"
           title={`${block.source === 'ai_vision' ? 'Read by AI' : block.source === 'pdf_text' ? "The PDF's own text" : "The file's own text"}${lines ? `. ${lines}` : ''}`}

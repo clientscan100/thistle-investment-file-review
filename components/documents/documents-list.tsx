@@ -12,6 +12,8 @@ import type { ExtractionProgress } from '@/lib/documents/progress'
 import { DateText } from '@/components/app/date-text'
 import { formatBytes } from '@/lib/format'
 
+import type { OpenChecks } from '@/lib/documents/report'
+
 export type DocumentRow = {
   id: string
   name: string
@@ -24,8 +26,8 @@ export type DocumentRow = {
   truncated: boolean
   /** Number of extracted content sections. Null when no extraction report is available. */
   extractedCount: number | null
-  /** Sections that did not match the file's text or were read by AI only. Null until the file is read. */
-  toCheck: number | null
+  /** Sections still to check: ones that don't match the file's text, and ones with data read from images. Null until the file is read. */
+  toCheck: OpenChecks | null
   gapCount: number
   createdAt: string
 }
@@ -33,7 +35,7 @@ export type DocumentRow = {
 /** Failed reads first, then documents with sections to check or not extracted, then reading, then clean. */
 function triageRank(d: DocumentRow) {
   if (d.status === 'failed') return 0
-  if (d.status === 'done' && ((d.toCheck ?? 0) > 0 || d.gapCount > 0)) return 1
+  if (d.status === 'done' && ((d.toCheck?.mismatch ?? 0) > 0 || (d.toCheck?.image ?? 0) > 0 || d.gapCount > 0)) return 1
   if (d.status === 'pending' || d.status === 'running') return 2
   return 3
 }
@@ -76,10 +78,22 @@ export function DocumentsList({ clientId, caseId, documents }: { clientId: strin
                 <span className="flex flex-wrap items-center justify-end gap-x-2 text-sm text-muted-foreground sm:order-1">
                   {d.extractedCount !== null ? <span>{d.extractedCount.toLocaleString('en-GB')} sections</span> : null}
                   {d.toCheck !== null ? (
-                    d.toCheck > 0 ? (
-                      <span className="rounded-full border border-warning-foreground/30 bg-warning-muted px-2 py-0.5 text-xs font-semibold text-warning-foreground group-hover:border-warning-foreground/60">
-                        {d.toCheck.toLocaleString('en-GB')} to check
-                      </span>
+                    d.toCheck.mismatch > 0 || d.toCheck.image > 0 ? (
+                      <>
+                        {d.toCheck.mismatch > 0 ? (
+                          <span className="rounded-full border border-warning-foreground/30 bg-warning-muted px-2 py-0.5 text-xs font-semibold text-warning-foreground group-hover:border-warning-foreground/60">
+                            {d.toCheck.mismatch.toLocaleString('en-GB')} {d.toCheck.mismatch === 1 ? "doesn't" : "don't"} match
+                          </span>
+                        ) : null}
+                        {d.toCheck.image > 0 ? (
+                          <span
+                            className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-foreground group-hover:border-foreground/30"
+                            title="Tables, form fields and figures read from images, with no typed text to check them against"
+                          >
+                            {d.toCheck.image.toLocaleString('en-GB')} read from images
+                          </span>
+                        ) : null}
+                      </>
                     ) : (
                       <span>
                         <span aria-hidden="true">· </span>nothing to check
