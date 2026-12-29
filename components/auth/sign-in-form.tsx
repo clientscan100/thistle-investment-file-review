@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { MicrosoftButton } from '@/components/auth/microsoft-button'
+import { PasswordInput } from '@/components/auth/password-input'
 import { createClient } from '@/lib/supabase/client'
 
 function friendlyError(code: string | undefined, status: number | undefined) {
@@ -61,7 +62,7 @@ export function SignInForm({ next, initialError }: { next: string; initialError:
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="password">Password</Label>
-          <Input id="password" name="password" type="password" autoComplete="current-password" required />
+          <PasswordInput id="password" name="password" autoComplete="current-password" required />
         </div>
         <Button type="submit" disabled={loading} className="w-full">
           {loading ? <Spinner /> : null}
