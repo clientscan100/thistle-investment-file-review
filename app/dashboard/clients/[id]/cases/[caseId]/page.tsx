@@ -14,6 +14,8 @@ import { shownStatus } from '@/lib/documents/running'
 import { isManager, requireMember } from '@/lib/auth/session'
 import { getFormatters } from '@/lib/auth/profile'
 import { isSheetRunning } from '@/lib/iaat/running'
+import { loadReviews } from '@/lib/iaat/load'
+import { assessmentReviewCounts } from '@/lib/iaat/summary-sheet'
 
 export const metadata = { title: 'Case' }
 
@@ -31,8 +33,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
       .select('id, name, mime_type, size_bytes, extraction_status, extraction_progress, extraction_error, extracted_at, content_chars, content_truncated, created_at, gap_count, open_checks, extracted_count:extraction_report->stats->>blocks')
       .eq('case_id', caseId)
       .order('created_at', { ascending: false }),
-    // Status only: the sheet's result can be large and is not needed here.
-    supabase.from('case_extractions').select('status, started_at, finished_at').eq('case_id', caseId).maybeSingle(),
+    supabase.from('case_extractions').select('status, started_at, finished_at, result').eq('case_id', caseId).maybeSingle(),
   ])
   if (!kase || !client) notFound()
 
@@ -47,6 +48,14 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     const shown = shownStatus(d.extraction_status, d.extracted_at, d.extraction_error, d.created_at)
     return { ...d, extraction_status: shown.status, extraction_error: shown.error }
   })
+  const readDocuments = documents.filter((d) => d.extraction_status === 'done')
+  const flaggedDocuments = readDocuments.filter((d) => {
+    const checks = parseOpenChecks(d.open_checks)
+    return Boolean(checks?.mismatch || checks?.image || d.gap_count)
+  }).length
+  const reviewCounts = sheet === 'done' && sheetRow?.result
+    ? assessmentReviewCounts(sheetRow.result, await loadReviews(supabase, caseId, { includeReviewers: false }))
+    : null
   const project = projects?.find((p) => p.id === kase.project_id)
 
   return (
@@ -76,11 +85,14 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           sheet={sheet}
           filledAt={filledAt}
           href={`/dashboard/clients/${id}/cases/${caseId}/iaat`}
-          total={documents?.length ?? 0}
-          read={(documents ?? []).filter((d) => d.extraction_status === 'done').length}
-          failed={(documents ?? []).filter((d) => d.extraction_status === 'failed').length}
+          total={documents.length}
+          read={readDocuments.length}
+          failed={documents.filter((d) => d.extraction_status === 'failed').length}
+          flagged={flaggedDocuments}
+          canGenerate={readDocuments.some((d) => (d.content_chars ?? 0) > 0)}
+          reviewCounts={reviewCounts}
         />
-        <section aria-labelledby="documents-heading" className="flex min-w-0 flex-col gap-4">
+        <section id="case-documents" tabIndex={-1} aria-labelledby="documents-heading" className="flex min-w-0 scroll-mt-6 flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h2 id="documents-heading" className="font-serif text-lg font-semibold text-brand">
               Documents

@@ -30,7 +30,11 @@ export async function loadExtraction(supabase: SupabaseClient, caseId: string): 
   }
 }
 
-export async function loadReviews(supabase: SupabaseClient, caseId: string): Promise<Review[]> {
+export async function loadReviews(
+  supabase: SupabaseClient,
+  caseId: string,
+  { includeReviewers = true }: { includeReviewers?: boolean } = {},
+): Promise<Review[]> {
   const { data, error } = await supabase
     .from('case_extraction_reviews')
     .select('answer_key, decision, value, found_value, reviewed_by, reviewed_at')
@@ -39,7 +43,7 @@ export async function loadReviews(supabase: SupabaseClient, caseId: string): Pro
   if (error) throw new Error(`Could not load the review decisions: ${error.message}`)
 
   const userIds = [...new Set(data.map((r) => r.reviewed_by).filter(Boolean))]
-  const { data: profiles } = userIds.length
+  const { data: profiles } = includeReviewers && userIds.length
     ? await supabase.from('profiles').select('id, full_name, email').in('id', userIds)
     : { data: [] }
   const names = new Map((profiles ?? []).map((p) => [p.id, p.full_name || p.email]))

@@ -13,7 +13,8 @@ import { getFormatters } from '@/lib/auth/profile'
 import { suggestDocumentType, type DocumentType } from '@/lib/iaat/document-types'
 import { loadExtraction, loadReviews } from '@/lib/iaat/load'
 import { isSheetRunning } from '@/lib/iaat/running'
-import { buildSheet, isFromOlderVersion, type UsedDocument } from '@/lib/iaat/types'
+import { isFromOlderVersion, type UsedDocument } from '@/lib/iaat/types'
+import { assessmentReviewCounts } from '@/lib/iaat/summary-sheet'
 
 export const metadata = { title: 'Investment Advice Assessment (IAAT)' }
 
@@ -64,9 +65,7 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
   const running = isSheetRunning(extraction?.status, extraction?.startedAt)
   const failure = extraction?.status === 'failed' ? extraction.error : extraction?.status === 'running' && !running ? 'The last attempt did not finish. Please try again.' : null
   const result = extraction?.result ?? null
-  const sheetItems = result ? (({ caseItems, products }) => [...caseItems, ...products.flatMap((p) => p.items)])(buildSheet(result, reviews)) : []
-  const toDecide = sheetItems.filter((i) => i.needsDecision).length
-  const unchecked = sheetItems.filter((i) => !i.review && i.answer?.status !== 'not_needed').length
+  const reviewCounts = result ? assessmentReviewCounts(result, reviews) : null
 
   return (
     <>
@@ -91,7 +90,7 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
           result && !running ? (
             <>
               <FillAgainButton caseId={caseId} documents={setup} />
-              <DownloadButton caseId={caseId} unchecked={unchecked} toDecide={toDecide} />
+              {reviewCounts ? <DownloadButton caseId={caseId} reviewCounts={reviewCounts} /> : null}
             </>
           ) : null
         }

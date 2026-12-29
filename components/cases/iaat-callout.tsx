@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { ArrowRight, ClipboardCheck, ClipboardList, Sparkles } from 'lucide-react'
+import { ArrowRight, ClipboardCheck, ClipboardList, FileSearch, Sparkles, Upload } from 'lucide-react'
+import type { AssessmentReviewCounts } from '@/lib/iaat/summary-sheet'
 import { DownloadButton } from '@/components/iaat/download-button'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -21,36 +22,44 @@ export function IaatCallout({
   total,
   read,
   failed,
+  flagged,
+  canGenerate,
   sheet,
   filledAt,
+  reviewCounts,
 }: {
   caseId: string
   href: string
   total: number
   read: number
   failed: number
+  flagged: number
+  canGenerate: boolean
   sheet: SheetState
-  /** When the sheet was last generated, already formatted for the signed-in user. */
   filledAt: string | null
+  reviewCounts: AssessmentReviewCounts | null
 }) {
   const waiting = total - read - failed
-  const hasDocuments = total > 0
+  const incomplete = waiting > 0 || failed > 0
+  const outstanding = reviewCounts ? reviewCounts.ready + reviewCounts.toDecide : null
+  const checkDocuments = flagged > 0 || incomplete || !canGenerate
+  const status = total === 0 ? 'No documents uploaded' : `${read} of ${plural(total, 'document')} read`
+  const sheetNote = sheet === 'done'
+    ? outstanding === null ? 'Generated' : outstanding ? `${plural(outstanding, 'item')} still to review` : 'Review complete'
+    : sheet === 'running' ? 'Generating assessment'
+    : sheet === 'failed' ? 'Last generation did not finish'
+    : 'Assessment not generated'
 
-  let status = 'Upload the case documents below, then generate the assessment.'
-  if (hasDocuments) {
-    status = `${read} of ${plural(total, 'document')} read`
-    if (waiting > 0) status += `, ${waiting} still reading`
-    if (failed > 0) status += `, ${failed} could not be read`
-  }
-
-  let sheetNote: string | null = null
-  if (hasDocuments) {
-    if (sheet === 'done') sheetNote = filledAt ? `Generated ${filledAt}. Ready to review.` : 'Generated. Ready to review.'
-    else if (sheet === 'running') sheetNote = 'Generating now. This takes a few minutes.'
-    else if (sheet === 'failed') sheetNote = 'The last attempt did not finish. Please try again.'
-    else if (read === 0) sheetNote = 'Waiting for at least one document to finish reading.'
-    else sheetNote = 'Not generated yet.'
-  }
+  const nextAction = sheet === 'done'
+    ? { href, label: outstanding === 0 ? 'Open the assessment' : 'Review the assessment', icon: ClipboardCheck }
+    : sheet === 'running'
+      ? { href, label: 'View progress', icon: Spinner }
+      : total === 0
+        ? { href: '#case-documents', label: 'Upload documents', icon: Upload }
+        : checkDocuments
+          ? { href: '#case-documents-list', label: flagged > 0 ? 'Check flagged sections' : 'View documents', icon: FileSearch }
+          : { href, label: sheet === 'failed' ? 'Try generating again' : 'Generate the assessment', icon: Sparkles }
+  const ActionIcon = nextAction.icon
 
   return (
     <section
@@ -69,59 +78,54 @@ export function IaatCallout({
           <h2 id="iaat-callout-heading" className="font-serif text-xl font-semibold text-balance md:text-2xl">
             Investment Advice Assessment (IAAT)
           </h2>
-          <p className="max-w-prose leading-relaxed text-brand-foreground/80 text-pretty">
-            Firm and adviser, advice details, client facts, objectives, expenditure and recommended products, filled in
-            from this case&apos;s documents for you to review.
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-brand-foreground/90" role="status">
+            <span>{status}</span>
+            <span className="font-semibold">{sheetNote}</span>
+            {sheet === 'done' && filledAt ? <span>Generated {filledAt}</span> : null}
           </p>
-          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-brand-foreground/15 pt-3 text-sm">
-            <span className="font-medium text-brand-foreground">{status}</span>
-            {sheetNote ? (
-              <>
-                <span aria-hidden="true" className="text-brand-foreground/40">
-                  |
-                </span>
-                <span className="text-brand-foreground/80">{sheetNote}</span>
-              </>
-            ) : null}
-          </p>
+          {total === 0 && sheet !== 'done' ? (
+            <p className="text-sm text-brand-foreground/90">Upload the case files to get started.</p>
+          ) : null}
+          {flagged > 0 ? (
+            <p className="text-sm text-brand-foreground/90">{plural(flagged, 'document')} with flagged or missing sections. Open the filenames to check them.</p>
+          ) : null}
+          {incomplete ? (
+            <p className="text-sm text-brand-foreground/90">
+              {[waiting > 0 ? `${plural(waiting, 'document')} still reading` : '', failed > 0 ? `${failed} could not be read` : ''].filter(Boolean).join('; ')}.{' '}
+              Only successfully read documents with extractable content can be used.
+              {failed > 0 ? ' Open a failed document to retry.' : ''}
+            </p>
+          ) : null}
+          {total > 0 && !incomplete && !canGenerate ? (
+            <p className="text-sm text-brand-foreground/90">No readable content is available for the assessment. Check the documents or upload another file.</p>
+          ) : null}
         </div>
       </div>
-      {hasDocuments ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-3">
-          {sheet === 'done' ? (
-            <>
-              <Button asChild className={PRIMARY}>
-                <Link href={href}>
-                  <ClipboardCheck aria-hidden="true" className="size-5" />
-                  Review the assessment
-                  <ArrowRight aria-hidden="true" className="size-5" />
-                </Link>
-              </Button>
-              <DownloadButton
-                caseId={caseId}
-                variant="outline"
-                className="h-12 border-brand-foreground/50 bg-transparent px-5 text-base text-brand-foreground hover:bg-brand-foreground/10 hover:text-brand-foreground focus-visible:border-brand-foreground focus-visible:ring-brand-foreground/60"
-              />
-            </>
-          ) : sheet === 'running' ? (
-            <Button asChild className={PRIMARY}>
-              <Link href={href}>
-                <Spinner className="size-5" />
-                View progress
-                <ArrowRight aria-hidden="true" className="size-5" />
-              </Link>
-            </Button>
+      <div className="flex flex-wrap items-center gap-3 lg:max-w-64 lg:shrink-0 lg:flex-col lg:items-stretch">
+        <Button asChild className={PRIMARY}>
+          {nextAction.href.startsWith('#') ? (
+            <a href={nextAction.href}>
+              <ActionIcon aria-hidden="true" data-icon="inline-start" />
+              {nextAction.label}
+              <ArrowRight aria-hidden="true" data-icon="inline-end" />
+            </a>
           ) : (
-            <Button asChild className={PRIMARY}>
-              <Link href={href}>
-                <Sparkles aria-hidden="true" className="size-5" />
-                Generate the assessment
-                <ArrowRight aria-hidden="true" className="size-5" />
-              </Link>
-            </Button>
+            <Link href={nextAction.href}>
+              <ActionIcon aria-hidden="true" data-icon="inline-start" />
+              {nextAction.label}
+              <ArrowRight aria-hidden="true" data-icon="inline-end" />
+            </Link>
           )}
-        </div>
-      ) : null}
+        </Button>
+        {sheet === 'done' && reviewCounts ? (
+          <DownloadButton caseId={caseId} reviewCounts={reviewCounts} variant="secondary" className="h-12 px-5 text-base" />
+        ) : null}
+        {(sheet === 'none' || sheet === 'failed') && checkDocuments && canGenerate ? (
+          <Button asChild variant="secondary" className="h-12 px-5 text-base">
+            <Link href={href}>{incomplete ? 'Use read documents' : 'Generate the assessment'}</Link>
+          </Button>
+        ) : null}
+      </div>
     </section>
   )
 }

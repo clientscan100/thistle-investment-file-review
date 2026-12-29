@@ -1,4 +1,20 @@
-import { productReviewKey, type Evidence, type IaatResult, type Review, type Summary, type SummaryPoint } from '@/lib/iaat/types'
+import { buildSheet, productReviewKey, type Evidence, type IaatResult, type Review, type SheetItem, type Summary, type SummaryPoint } from '@/lib/iaat/types'
+
+export const isCountable = (item: SheetItem) => item.answer?.status !== 'not_needed'
+export const isToDecide = (item: SheetItem) => isCountable(item) && item.needsDecision
+export const isReady = (item: SheetItem) => isCountable(item) && !item.review && !item.needsDecision
+
+export type AssessmentReviewCounts = { ready: number; toDecide: number }
+
+export function assessmentReviewCounts(result: IaatResult, reviews: Review[]): AssessmentReviewCounts {
+  const { caseItems, products } = buildSheet(result, reviews)
+  const items = [...caseItems, ...products.flatMap((product) => product.items)]
+  const summary = buildSummary(result, reviews)
+  return {
+    ready: items.filter(isReady).length + (summary.summary?.status === 'found' && !summary.review && !summary.needsDecision ? 1 : 0),
+    toDecide: items.filter(isToDecide).length + (summary.needsDecision ? 1 : 0),
+  }
+}
 
 /** The key the auditor's decision about the summary is saved under. */
 export const SUMMARY_KEY = 'summary'

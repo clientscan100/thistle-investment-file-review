@@ -170,8 +170,7 @@ export default async function HelpPage() {
             </p>
             <p>
               <strong>Download Excel</strong> gives you the filled-in IAAT workbook, including a Recommendation Summary
-              tab. If some answers are still unchecked you are asked to confirm and they are included as FileTrace found
-              them.
+              tab. If any items still need review, both download buttons ask you to confirm before exporting the assessment as it currently stands.
             </p>
             <p>
               The firm name and FRN come from <HelpLink href="/dashboard/settings">Company settings</HelpLink>, so fill

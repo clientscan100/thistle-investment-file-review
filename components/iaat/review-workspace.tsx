@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Hint } from '@/components/iaat/hint'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { existingId, existingSlotOf, MAX_PRODUCTS, SECTION_TITLE, type SectionId } from '@/lib/iaat/fields'
-import { buildSummary } from '@/lib/iaat/summary-sheet'
+import { buildSummary, isCountable, isReady, isToDecide } from '@/lib/iaat/summary-sheet'
 import { basisOf, buildSheet, productReviewKey, removedExistingSlots, type Evidence, type IaatResult, type Review, type SheetItem } from '@/lib/iaat/types'
 import { displayValue } from '@/lib/iaat/values'
 import { cn } from '@/lib/utils'
@@ -83,10 +83,6 @@ function sourceOf(item: SheetItem): Evidence | null {
 }
 
 const isUnchecked = (i: SheetItem) => !i.review && i.answer?.status !== 'not_needed'
-const isCountable = (i: SheetItem) => i.answer?.status !== 'not_needed'
-/** Every answer that applies falls into exactly one of these three. A decision made on an answer that has since changed goes back to "decide". */
-const isToDecide = (i: SheetItem) => isCountable(i) && i.needsDecision
-const isReady = (i: SheetItem) => isCountable(i) && !i.review && !i.needsDecision
 const isChecked = (i: SheetItem) => isCountable(i) && Boolean(i.review) && !i.needsDecision
 /** Found cleanly: one answer, no warnings, not yet decided. Mirrors the server's check. */
 const isCleanlyFound = (i: SheetItem) =>
