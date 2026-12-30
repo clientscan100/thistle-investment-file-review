@@ -6,7 +6,8 @@
    "orCompanyConflict": true
   },
   "firm_frn": {
-   "equals": "917364"
+   "equals": "917364",
+   "orCompanyConflict": true
   },
   "firm_ar": {
    "blank": true
@@ -30,6 +31,9 @@
   "kyc_date": {
    "equals": "2026-09-15",
    "trap": 1
+  },
+  "meeting_note_date": {
+   "blank": true
   },
   "replacement": {
    "equals": "Yes"
