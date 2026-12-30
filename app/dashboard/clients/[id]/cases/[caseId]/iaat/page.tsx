@@ -107,7 +107,7 @@ export default async function IaatPage({ params }: { params: Promise<{ id: strin
           <>
             {isFromOlderVersion(result) ? (
               <p role="status" className="rounded-md border border-warning/40 bg-warning-muted px-4 py-3 text-sm text-warning-foreground">
-                This sheet was filled in before every section was available. Fill it in again to add the missing ones. Your decisions are kept.
+                This sheet was filled in before every section was available. Fill it in again to add the missing ones. Answers you have already checked will be cleared.
               </p>
             ) : null}
             {documentsChanged(result.documents, documents) ? (
