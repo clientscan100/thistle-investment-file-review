@@ -120,6 +120,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ caseId:
       onProgress,
     })
     await writes
+    // A fresh run starts the review again. Cleared only now, so a failed run keeps the auditor's work.
+    const { error: clearError } = await service.from('case_extraction_reviews').delete().eq('case_id', caseId)
+    if (clearError) throw clearError
     const { error } = await service
       .from('case_extractions')
       .update({ status: 'done', result, progress: null, error: null, finished_at: new Date().toISOString() })
