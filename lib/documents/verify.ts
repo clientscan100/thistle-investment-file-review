@@ -95,6 +95,15 @@ function compact(text: string) {
 }
 
 /**
+ * Splits at spaces and straight after a hyphen. A PDF can wrap "CA-551203" as "CA-" on one line
+ * and "551203" on the next, and the page's lines run across the whole table row, so the halves
+ * are not next to each other in the page text.
+ */
+function cellWords(cell: string) {
+  return cell.split(/\s+|(?<=-)/).map(compact).filter(Boolean)
+}
+
+/**
  * Table cells that do not appear verbatim in the page's own text.
  * A cell that wraps over several lines is accepted when every word of it is in the table's own lines.
  */
@@ -106,7 +115,7 @@ export function findMissingCells(rows: string[][], page: string, section: string
     for (const cell of row) {
       const value = compact(cell)
       if (!value || pageCompact.includes(value)) continue
-      const words = cell.split(/\s+/).map(compact).filter(Boolean)
+      const words = cellWords(cell)
       if (words.length > 1 && words.every((w) => sectionCompact.includes(w))) continue
       missing.push(cell.trim())
     }
