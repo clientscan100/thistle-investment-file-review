@@ -173,9 +173,9 @@ export default async function HelpPage() {
               tab. If any items still need review, both download buttons ask you to confirm before exporting the assessment as it currently stands.
             </p>
             <p>
-              The firm name and FRN come from <HelpLink href="/dashboard/settings">Company settings</HelpLink>, so fill
-              those in first. If a document shows something different, it appears as a conflict with your company&apos;s
-              value first. An assessment generated before a change to FileTrace may ask you to generate it again.
+              The firm name and FRN are the firm whose advice is being reviewed, so they are read from the documents,
+              not from your own company. An assessment generated before a change to FileTrace may ask you to generate it
+              again.
             </p>
           </HelpSection>
 

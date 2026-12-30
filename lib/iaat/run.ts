@@ -4,7 +4,6 @@ import { UserFacingError } from '@/lib/documents/errors'
 import { squash } from '@/lib/documents/verify'
 import { mapLimit } from '@/lib/documents/vision'
 import { askFields, askProducts, type AskContext, type RawAnswer } from '@/lib/iaat/ask'
-import { applyCompanyDetails, type CompanyDetails } from '@/lib/iaat/company'
 import { CASE_FIELDS, MAX_PRODUCTS, PRODUCT_FIELDS, productKey, type FieldDef } from '@/lib/iaat/fields'
 import { askExisting, resolveExisting, type RawExisting } from '@/lib/iaat/existing'
 import { askExpenditure, resolveExpenditure, type RawExpenditure } from '@/lib/iaat/expenditure'
@@ -62,7 +61,7 @@ export function matchProducts(found: { name: string; provider: string }[], previ
 
 export async function fillSheet(
   stored: StoredDocument[],
-  options: { client: string; company?: CompanyDetails; previousProducts: Product[]; signal: AbortSignal; onProgress: (progress: SheetProgress) => void },
+  options: { client: string; previousProducts: Product[]; signal: AbortSignal; onProgress: (progress: SheetProgress) => void },
 ): Promise<IaatResult> {
   const documents = await prepareDocuments(stored)
   const text = documentsForPrompt(documents)
@@ -144,7 +143,6 @@ export async function fillSheet(
     answers[key] = resolveAnswer(f, firstRaw.get(key), secondRaw.get(key), documents)
   }
   for (const f of caseFields) resolve(f, f.id)
-  if (options.company) applyCompanyDetails(answers, options.company)
 
   const partnerFields = CASE_FIELDS.filter(isPartnerField)
   if (answers.life_basis.value === 'Single') {
