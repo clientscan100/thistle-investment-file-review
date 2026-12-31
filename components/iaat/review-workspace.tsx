@@ -133,12 +133,20 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
 
   const fileNames = useMemo(() => new Map(result.documents.map((d) => [d.id, d.name])), [result.documents])
   const [selected, setSelected] = useState<Evidence | null>(() => firstEvidence(visible))
+  const [selectedAnswerKey, setSelectedAnswerKey] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const list = useRef<HTMLDivElement>(null)
 
   function showSource(evidence: Evidence) {
     setSelected(evidence)
     if (!window.matchMedia(WIDE_SCREEN).matches) setDialogOpen(true)
+  }
+
+  function selectAnswer(item: SheetItem, openSourceOnMobile = true) {
+    setSelectedAnswerKey(item.key)
+    const evidence = sourceOf(item)
+    setSelected(evidence)
+    if (evidence && openSourceOnMobile && !window.matchMedia(WIDE_SCREEN).matches) setDialogOpen(true)
   }
 
   const [bulk, setBulk] = useState<{ title: string; keys: string[] } | null>(null)
@@ -157,6 +165,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
     const flat = visible.flatMap((g) => g.items)
     const index = flat.findIndex((i) => i.key === key)
     const next = flat.slice(index + 1).find((i) => isUnchecked(i))
+    setSelectedAnswerKey(next?.key ?? null)
     if (next) setSelected(sourceOf(next))
     setTimeout(() => focusAnswer(next?.key ?? null), 250)
   }
@@ -179,8 +188,7 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
   function jumpToAnswer(key: string) {
     const item = visible.flatMap((group) => group.items).find((answer) => answer.key === key)
     if (!item) return
-    const evidence = sourceOf(item)
-    if (evidence) setSelected(evidence)
+    selectAnswer(item, false)
     focusAnswer(key)
   }
 
@@ -381,8 +389,13 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
                       adviceDate={adviceDate}
                       basis={item.field.period ? basis[item.field.period] : null}
                       selected={selected}
+                      selectedAnswer={selectedAnswerKey === item.key}
                       fileNames={fileNames}
-                      onShowSource={showSource}
+                      onSelectAnswer={() => selectAnswer(item)}
+                      onShowSource={(evidence) => {
+                        setSelectedAnswerKey(item.key)
+                        showSource(evidence)
+                      }}
                       onDecided={advance}
                     />
                   ))}

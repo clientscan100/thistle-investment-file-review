@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, useTransition } from 'react'
+import { useId, useState, useTransition, type MouseEvent } from 'react'
 import { Check, FileText, Pencil, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { ActionResult } from '@/app/actions/firm'
@@ -23,7 +23,9 @@ export function AnswerRow({
   adviceDate,
   basis,
   selected,
+  selectedAnswer,
   fileNames,
+  onSelectAnswer,
   onShowSource,
   onDecided,
 }: {
@@ -33,7 +35,9 @@ export function AnswerRow({
   /** Whether this amount is monthly or annual. Null when that does not apply or is not known. */
   basis: Basis | null
   selected: Evidence | null
+  selectedAnswer: boolean
   fileNames: Map<string, string>
+  onSelectAnswer: () => void
   onShowSource: (evidence: Evidence) => void
   onDecided: (key: string, undone: boolean) => void
 }) {
@@ -62,12 +66,34 @@ export function AnswerRow({
   const foundText = show(answer?.value ?? null)
   const missingBasis = Boolean(field.period && !basis && item.value !== null)
 
+  function handleCardClick(event: MouseEvent<HTMLLIElement>) {
+    const target = event.target
+    if (target instanceof Element && target.closest('button, a, input, textarea, select, [role="button"]')) return
+    onSelectAnswer()
+  }
+
   return (
-    <li id={`answer-${item.key}`} tabIndex={-1} className="flex scroll-mt-24 flex-col gap-3 px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+    <li
+      id={`answer-${item.key}`}
+      tabIndex={-1}
+      onClick={handleCardClick}
+      className={cn(
+        'flex scroll-mt-24 cursor-pointer flex-col gap-3 px-4 py-4 outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+        selectedAnswer && 'bg-accent/50',
+      )}
+    >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <h4 className="font-sans text-sm font-normal text-muted-foreground">
-          {field.label}
-          {field.importance === 'essential' ? <span className="ml-2 text-xs font-medium text-brand">Essential</span> : null}
+          <button
+            type="button"
+            aria-label={`Select answer: ${field.label}`}
+            aria-current={selectedAnswer ? 'true' : undefined}
+            onClick={onSelectAnswer}
+            className="rounded-sm text-left text-inherit underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {field.label}
+            {field.importance === 'essential' ? <span className="ml-2 text-xs font-medium text-brand">Essential</span> : null}
+          </button>
         </h4>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {answer ? <StatusBadge status={answer.status} /> : null}
