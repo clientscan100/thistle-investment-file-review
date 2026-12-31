@@ -174,7 +174,7 @@ function PdfSource({ pdf, page: number, quote }: { pdf: PDFDocumentProxy; page: 
             key={i}
             ref={i === 0 ? firstMark : undefined}
             aria-hidden="true"
-            className="absolute rounded-sm bg-warning/35 ring-1 ring-warning/60"
+            className="absolute rounded-sm bg-warning/55 ring-2 ring-warning"
             style={{ left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, height: `${b.height}%` }}
           />
         ))}
