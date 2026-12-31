@@ -79,7 +79,7 @@ export function AnswerRow({
       onClick={handleCardClick}
       className={cn(
         'flex scroll-mt-24 cursor-pointer flex-col gap-3 px-4 py-4 outline-none transition-colors hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-        selectedAnswer && 'bg-accent/50',
+        selectedAnswer && 'bg-accent ring-2 ring-inset ring-primary hover:bg-accent',
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
