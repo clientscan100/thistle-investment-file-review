@@ -176,6 +176,14 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
     document.getElementById(`group-${id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }
 
+  function jumpToAnswer(key: string) {
+    const item = visible.flatMap((group) => group.items).find((answer) => answer.key === key)
+    if (!item) return
+    const evidence = sourceOf(item)
+    if (evidence) setSelected(evidence)
+    focusAnswer(key)
+  }
+
   const checkedTotal = counts.checked
   const checkableTotal = counts.all
   const percent = checkableTotal === 0 ? 100 : Math.round((checkedTotal / checkableTotal) * 100)
@@ -276,6 +284,31 @@ export function ReviewWorkspace({ caseId, caseHref, result, reviews }: { caseId:
                     </option>
                   )
                 })}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            Go to answer
+            <select
+              defaultValue=""
+              onChange={(e) => {
+                const key = e.target.value
+                if (key) jumpToAnswer(key)
+                e.target.value = ''
+              }}
+              className="min-h-10 max-w-full rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <option value="">Choose an answer</option>
+              {visible
+                .filter((group) => group.items.length)
+                .map((group) => (
+                  <optgroup key={group.id} label={group.title}>
+                    {group.items.map((item) => (
+                      <option key={item.key} value={item.key}>
+                        {item.field.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
             </select>
           </label>
         </div>
