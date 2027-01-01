@@ -40,7 +40,12 @@ export default async function HelpPage() {
               </li>
               <li>Wait until the case shows <strong>Read</strong>.</li>
               <li>
-                Choose <strong>Generate the assessment</strong>, then <strong>Review the assessment</strong>.
+                Choose <strong>Generate the assessment</strong>. Check the type of each document and leave out any you do
+                not want used, then choose <strong>Generate the assessment</strong> again to start. This takes a few
+                minutes.
+              </li>
+              <li>
+                Choose <strong>Review the assessment</strong> and check each answer against its source.
               </li>
               <li>
                 Choose <strong>Download Excel</strong>.
@@ -73,11 +78,39 @@ export default async function HelpPage() {
             />
             <p>
               The <HelpLink href="/dashboard/cases">Cases</HelpLink> page lists every case across all your clients. Search
-              by case, client or project. Narrow the list by status (<strong>Reading</strong>,{' '}
-              <strong>Needs a retry</strong>, <strong>Read</strong> or <strong>No documents</strong>) and, once you have
-              projects, by project. The project filter also has <strong>No project</strong> for cases that are not in one.
-              <strong> New case</strong> adds a case and asks which client it is for.
+              by case, client or project. <strong>New case</strong> adds a case and asks which client it is for. Click a
+              column heading to sort the list.
             </p>
+            <p>There are two rows of filters, and you can use one from each together:</p>
+            <HelpTerms
+              items={[
+                {
+                  term: 'Documents read',
+                  description: (
+                    <>
+                      <strong>Reading</strong>, <strong>Needs a retry</strong>, <strong>Read</strong> or{' '}
+                      <strong>No documents</strong>. Only the ones that apply to at least one case are shown.
+                    </>
+                  ),
+                },
+                {
+                  term: 'Assessment',
+                  description: (
+                    <>
+                      <strong>Not generated</strong>, <strong>Generating</strong>, <strong>Did not finish</strong> or{' '}
+                      <strong>Ready to review</strong>. Use <strong>Ready to review</strong> to find the cases waiting for
+                      you.
+                    </>
+                  ),
+                },
+                {
+                  term: 'Project',
+                  description:
+                    'Shown once you have projects. Choose one project, or No project for cases that are not in one.',
+                },
+              ]}
+            />
+            <p>The number on each filter is how many cases you would see if you chose it.</p>
             <p>
               To move a case into a project, or out of one, open the menu on its row on the client page and choose{' '}
               <strong>Move to project</strong>. Only owners and admins can delete a case.
@@ -105,12 +138,31 @@ export default async function HelpPage() {
               ]}
             />
             <p>
+              Each document in the list has its own status: <strong>Queued</strong>, <strong>Reading</strong>,{' '}
+              <strong>Read</strong> or <strong>Failed</strong>. Documents that need attention are listed first, with a
+              note such as &ldquo;don&apos;t match&rdquo; or &ldquo;read from images&rdquo; showing how many sections to
+              check. While anything is being read or generated, the <strong>Cases</strong> item in the side menu shows a
+              spinner. Hover over it to see which cases are running.
+            </p>
+            <p>
               Open a document to see what FileTrace read from it. Under <strong>Needs checking</strong> it lists sections
               that don&apos;t match the file&apos;s own text, and tables, form fields and figures it read from images, where
               there is no typed text to compare them with. Headings, headers and footers read from images are shown but not
               counted. Pages that are only images are listed as <strong>Image-only pages</strong>
               and anything it could not read is listed under <strong>Could not be extracted</strong>. Use{' '}
               <strong>Read again</strong> to have a document read a second time.
+            </p>
+            <p>
+              Compare a section with the original, then mark it as checked. You can mark every section in the list as
+              checked in one go, and you will be asked to confirm first. Use the filters above the list to switch between{' '}
+              <strong>Needs checking</strong>, <strong>Checked</strong> and <strong>All</strong>.
+            </p>
+            <p>
+              <strong>Open file</strong> and <strong>View page</strong> show the original file in a window on top of the
+              report. The window does not dim the page behind it, so you can keep reading and scrolling the report while it
+              is open. Drag its title bar to move it, drag its bottom-right corner to resize it, and double-click the
+              title bar to put it back in the middle. To move it with the keyboard, focus the grip button and use the
+              arrow keys. <strong>Download</strong> in the window saves a copy.
             </p>
             <p>
               Clear file names help. When you review the assessment, each answer shows the name of the file it came from,
@@ -120,9 +172,11 @@ export default async function HelpPage() {
 
           <HelpSection id="assessment" title="The assessment (IAAT)">
             <p>
-              When the documents have been read, choose <strong>Generate the assessment</strong> on the case page.
-              FileTrace goes through the documents and fills in each section of the IAAT. Each answer has one of these
-              results:
+              When the documents have been read, choose <strong>Generate the assessment</strong> on the case page. The
+              first screen is <strong>Check the documents</strong>. Set the type of each document, because the type
+              decides which one is trusted first when they disagree, and untick any old versions or documents you do not
+              want used. Choose <strong>Generate the assessment</strong> to start. FileTrace then goes through the
+              documents and fills in each section of the IAAT. Each answer has one of these results:
             </p>
             <HelpTerms
               items={[
@@ -143,8 +197,8 @@ export default async function HelpPage() {
               ]}
             />
             <p>
-              Choose <strong>Review the assessment</strong> to go through the answers. They are grouped so you can see what
-              is left:
+              Choose <strong>Review the assessment</strong> to go through the answers. A progress bar at the top shows how
+              many are checked. The buttons under it filter the list, and each one shows how many answers it holds:
             </p>
             <HelpTerms
               items={[
@@ -158,19 +212,51 @@ export default async function HelpPage() {
                 },
                 { term: 'Checked', description: 'Answers you have accepted or changed.' },
                 {
+                  term: 'All answers',
+                  description: 'Needs your decision, ready to check and checked added together.',
+                },
+                {
                   term: 'Not needed',
                   description: 'Left blank on purpose, for example because the advice is for one person or there is no mortgage.',
                 },
               ]}
             />
             <p>
-              Each answer shows the file and page it came from and you can open the original. In a section you can
-              accept every answer that was found in one place with no warnings in one go. You are asked to confirm first
-              and each answer can be undone.
+              Click an answer to see the page it came from. The page appears next to the answers, or in a window on a
+              small screen, with the words FileTrace used highlighted. If the words are on the page but cannot be
+              highlighted, it is usually a scan or a table. Choose <strong>Open document</strong> to see the whole
+              file.
             </p>
             <p>
-              <strong>Download Excel</strong> gives you the filled-in IAAT workbook, including a Recommendation Summary
-              tab. If any items still need review, both download buttons ask you to confirm before exporting the assessment as it currently stands.
+              To move around a long list, use <strong>Go to</strong> to jump to a section, or{' '}
+              <strong>Go to answer</strong> to jump straight to one answer by name.
+            </p>
+            <p>For each answer you can:</p>
+            <HelpTerms
+              items={[
+                { term: 'Accept', description: 'Agree with the answer as it stands.' },
+                { term: 'Use this', description: 'When the documents disagree, pick the value you want instead of the one FileTrace preferred.' },
+                { term: 'Change', description: 'Choose another option or type your own answer.' },
+                { term: 'Leave blank', description: 'Use this when the answer should be empty.' },
+                { term: 'Undo', description: 'Take back a decision you have made.' },
+              ]}
+            />
+            <p>
+              Once you decide, the next answer that still needs looking at is selected for you. In a section you can
+              accept every answer that was found in one place with no warnings in one go. You are asked to confirm first
+              and each answer can be undone. Each checked answer shows who accepted or changed it, and when.
+            </p>
+            <p>
+              <strong>Download Excel</strong>, on the case page and on the assessment page, gives you the filled-in IAAT
+              workbook, including a Recommendation Summary tab. If any items still need review, you are asked to confirm
+              before it downloads. Choose <strong>Keep reviewing</strong> to go back, or <strong>Download anyway</strong>{' '}
+              to export the assessment as it currently stands.
+            </p>
+            <p>
+              If you add, remove or re-read documents after the assessment was generated, a notice on the assessment page
+              says it is out of date. Choose <strong>Generate again</strong> to read the documents again and start the
+              review again. Answers you have already checked are cleared, so do this before you start checking where you
+              can.
             </p>
             <p>
               The firm name and FRN are the firm whose advice is being reviewed, so they are read from the documents,
@@ -186,8 +272,11 @@ export default async function HelpPage() {
               owner can change Microsoft sign-in.
             </p>
             <p>
-              On the <HelpLink href="/dashboard/team">Team</HelpLink> page, owners and admins can invite people. Only the
-              owner can invite another admin.
+              On the <HelpLink href="/dashboard/team">Team</HelpLink> page, owners and admins can invite people as a{' '}
+              <strong>Member</strong> (clients and documents) or an <strong>Admin</strong> (also manages the team). Only
+              the owner can invite another admin. FileTrace gives you a link to send to them. It works once and expires in
+              14 days, and they need to sign in with the email address you invited. Pending invites can be revoked. You can
+              also change a member&apos;s role or remove them from the same page.
             </p>
             <p>
               <HelpLink href="/dashboard/account">My account</HelpLink> has your profile, preferences and security
@@ -204,7 +293,15 @@ export default async function HelpPage() {
                 },
                 {
                   term: 'The assessment did not fill in',
-                  description: 'Go back to the case and generate the assessment again.',
+                  description: 'The case shows Did not finish. Open it and choose Try generating again.',
+                },
+                {
+                  term: 'A page will not highlight',
+                  description: 'The words are on the page but cannot be marked, usually because it is a scan or a table. Open the document to find them.',
+                },
+                {
+                  term: 'The assessment is out of date',
+                  description: 'Documents changed after it was generated. Choose Generate again. Answers you have checked are cleared.',
                 },
                 {
                   term: 'An answer looks wrong',
