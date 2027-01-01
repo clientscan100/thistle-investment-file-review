@@ -9,13 +9,13 @@ type Cord = { d: string; x: number; y: number; sx: number; sy: number }
 
 const SCENE_STYLE: CSSProperties = {
   position: 'relative',
-  maxWidth: 1240,
+  maxWidth: 1120,
   margin: '0 auto',
   boxSizing: 'border-box',
-  padding: '28px clamp(20px, 4vw, 48px) 96px',
+  padding: '16px clamp(20px, 4vw, 48px) 48px',
   display: 'flex',
   flexWrap: 'wrap',
-  gap: '48px 56px',
+  gap: '28px 40px',
   alignItems: 'flex-start',
 }
 
@@ -24,8 +24,8 @@ const ANSWER_STYLE: CSSProperties = {
   boxSizing: 'border-box',
   display: 'flex',
   alignItems: 'center',
-  gap: 16,
-  padding: '17px 24px',
+  gap: 12,
+  padding: '10px 18px',
   border: 0,
   borderTop: '1px solid #A9B5AD',
   background: 'transparent',
@@ -41,7 +41,7 @@ const SHEET_STYLE: CSSProperties = {
   position: 'relative',
   background: 'linear-gradient(100deg, #EEF1EF 0%, #fff 22%)',
   boxShadow: '1px 1px 0 #C2CCC5, 0 10px 18px -10px rgba(48,3,56,.35)',
-  padding: '28px clamp(24px, 4vw, 52px) 36px',
+  padding: '20px clamp(20px, 3.4vw, 40px) 24px',
 }
 
 const near = (a: Cord[], b: Cord[]) =>
@@ -186,8 +186,8 @@ export function EvidenceScene() {
           <div className={`${styles.back} ${styles.slab}`} aria-hidden="true" style={{ backgroundColor: '#1F0125', transform: 'translateZ(-16px)' }} />
           <div className={`${styles.back} ${styles.slab}`} aria-hidden="true" style={{ backgroundColor: '#1F0125', transform: 'translateZ(-10px)' }} />
           <div className={styles.slab} aria-hidden="true" style={{ backgroundColor: '#300338' }} />
-          <div style={{ position: 'relative', transformStyle: 'preserve-3d', transform: 'translateZ(1px)', padding: '20px 14px 14px' }}>
-            <div style={{ padding: '0 10px 16px', fontSize: 16, color: '#EADFED' }}>Select an answer to see where it came from. Sample data.</div>
+          <div style={{ position: 'relative', transformStyle: 'preserve-3d', transform: 'translateZ(1px)', padding: '14px 12px 12px' }}>
+            <div style={{ padding: '0 8px 10px', fontSize: 14, color: '#EADFED' }}>Select an answer to see where it came from. Sample data.</div>
             <div style={{ position: 'relative', transformStyle: 'preserve-3d' }}>
               <div className={styles.slab} aria-hidden="true" style={{ borderRadius: 6, backgroundColor: '#E6EBE8' }} />
               <div style={{ display: 'contents' }}>
@@ -213,7 +213,7 @@ export function EvidenceScene() {
               style={{ position: 'absolute', inset: 0, background: layer.bg, boxShadow: '1px 1px 0 #AEBAB2', transform: layer.transform }}
             />
           ))}
-          <div aria-live="polite" style={{ position: 'relative', minHeight: 560, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div aria-live="polite" style={{ position: 'relative', minHeight: 440, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <Sheets picked={picked} choice={choice} onSettle={settle} />
           </div>
         </div>
@@ -258,12 +258,12 @@ const AnswerButtons = memo(function AnswerButtons({
             style={ANSWER_STYLE}
           >
             <span style={{ flex: '1 1 auto', minWidth: 0, display: 'block' }}>
-              <span style={{ display: 'block', fontSize: 15, lineHeight: 1.35, color: '#4B5650' }}>{a.label}</span>
-              <span style={{ display: 'block', fontSize: 19, lineHeight: 1.35, fontWeight: 650 }}>
+              <span style={{ display: 'block', fontSize: 14, lineHeight: 1.3, color: '#4B5650' }}>{a.label}</span>
+              <span style={{ display: 'block', fontSize: 16, lineHeight: 1.35, fontWeight: 650 }}>
                 {settled ? AMOUNTS[choice] : a.value}
               </span>
             </span>
-            <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 7, fontSize: 16, fontWeight: 600, color: kind.color }}>
+            <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 600, color: kind.color }}>
               <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true">
                 <path d={kind.shape} fill={kind.fill} stroke={kind.color} strokeWidth={2} strokeLinejoin="round" />
               </svg>
@@ -300,13 +300,13 @@ const Sheets = memo(function Sheets({
         return (
           <article key={`${current.id}-${n}`} style={SHEET_STYLE}>
             <div
-              style={{ display: 'flex', justifyContent: 'space-between', gap: 16, paddingBottom: 12, marginBottom: 22, borderBottom: '1px solid #CBD4CE', fontSize: 15, color: '#4B5650' }}
+              style={{ display: 'flex', justifyContent: 'space-between', gap: 16, paddingBottom: 8, marginBottom: 14, borderBottom: '1px solid #CBD4CE', fontSize: 14, color: '#4B5650' }}
             >
               <span>{sheet.doc}</span>
               <span>{sheet.page}</span>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 16px', marginBottom: 14 }}>
-              <h2 style={{ margin: 0, fontSize: 24, lineHeight: 1.2, fontWeight: 700 }}>{sheet.title}</h2>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 16px', marginBottom: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 19, lineHeight: 1.2, fontWeight: 700 }}>{sheet.title}</h2>
               {two ? (
                 <button
                   type="button"
@@ -315,13 +315,13 @@ const Sheets = memo(function Sheets({
                   onClick={() => onSettle(n)}
                   style={{
                     minHeight: 44,
-                    padding: '0 16px',
+                    padding: '0 14px',
                     border: '2px solid #8A2BA0',
                     borderRadius: 6,
                     background: used ? '#8A2BA0' : '#FFFFFF',
                     color: used ? '#FFFFFF' : '#6F1F83',
                     font: 'inherit',
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: 650,
                     cursor: 'pointer',
                   }}
@@ -333,12 +333,12 @@ const Sheets = memo(function Sheets({
             </div>
             {sheet.blocks.map((b, i) => (
               <Fragment key={i}>
-                {b.q ? <div style={{ marginTop: 16, fontSize: 15, fontWeight: 650 }}>{b.q}</div> : null}
+                {b.q ? <div style={{ marginTop: 10, fontSize: 14, fontWeight: 650 }}>{b.q}</div> : null}
                 <p
                   style={{
-                    margin: '4px 0 0',
+                    margin: '2px 0 0',
                     fontFamily: b.hand ? 'var(--font-home-hand), cursive' : 'inherit',
-                    fontSize: b.hand ? 28 : 17,
+                    fontSize: b.hand ? 24 : 15,
                     lineHeight: 1.5,
                   }}
                 >
