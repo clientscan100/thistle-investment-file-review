@@ -125,11 +125,10 @@ export function HomePage() {
               style={{
                 flex: '1 1 440px',
                 margin: 0,
-                paddingTop: 2,
-                fontSize: 'clamp(28px, 3.2vw, 40px)',
-                lineHeight: 1.05,
+                fontSize: 'clamp(32px, 4vw, 50px)',
+                lineHeight: 1.04,
                 fontWeight: 750,
-                letterSpacing: '-0.03em',
+                letterSpacing: '-0.035em',
                 textWrap: 'balance',
               }}
             >
