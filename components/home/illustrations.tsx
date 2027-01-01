@@ -2,8 +2,8 @@
 
 import type { CSSProperties } from 'react'
 
-const statusStyle: CSSProperties = { display: 'block', marginBottom: 16 }
-const stepStyle: CSSProperties = { display: 'block', width: '100%', maxWidth: 250, height: 'auto', marginLeft: -14 }
+const statusStyle: CSSProperties = { display: 'block', width: 84, height: 'auto', marginBottom: 8 }
+const stepStyle: CSSProperties = { display: 'block', width: '100%', maxWidth: 170, height: 'auto', marginLeft: -10 }
 
 export function StatusFound() {
   return (
