@@ -125,19 +125,19 @@ export function HomePage() {
               style={{
                 flex: '1 1 440px',
                 margin: 0,
-                fontSize: 'clamp(30px, 3.6vw, 46px)',
-                lineHeight: 1.02,
+                fontSize: 'clamp(28px, 3.2vw, 40px)',
+                lineHeight: 1.05,
                 fontWeight: 750,
                 letterSpacing: '-0.03em',
                 textWrap: 'balance',
               }}
             >
-              Every answer, traced to its page
+              Investment file review, from client file to clear results
             </h1>
             <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
               <p style={{ margin: 0, fontSize: 16, maxWidth: '34em' }}>
-                FileTrace reads the documents in a client’s investment case, fills in the assessment and shows you what still needs a
-                person to check.
+                FileTrace reads the documents in a client’s investment case, fills in the assessment and traces every answer to its
+                page, so you only check what needs a person.
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 28px' }}>
                 <Link
