@@ -109,7 +109,7 @@ export const ANSWERS: Answer[] = [
         title: 'What you will pay',
         blocks: [
           { q: 'Initial charge', pre: 'A one-off charge of 2% of the amount you invest, taken before the money is invested.' },
-          { q: 'Ongoing charge', pre: 'For our yearly review and continued advice you will pay ', mark: '0.75% a year', post: ' of the value of your investments.' },
+          { q: 'Ongoing charge', mark: '0.75% a year', post: ' of the value of your investments, for our yearly review and continued advice.' },
           { q: 'How charges are taken', pre: 'Charges are deducted monthly from your account by the platform.' },
         ],
       },

@@ -12,7 +12,7 @@ const SCENE_STYLE: CSSProperties = {
   maxWidth: 1120,
   margin: '0 auto',
   boxSizing: 'border-box',
-  padding: '16px clamp(20px, 4vw, 48px) 48px',
+  padding: '36px clamp(20px, 4vw, 48px) 40px',
   display: 'flex',
   flexWrap: 'wrap',
   gap: '28px 40px',
@@ -213,7 +213,7 @@ export function EvidenceScene() {
               style={{ position: 'absolute', inset: 0, background: layer.bg, boxShadow: '1px 1px 0 #AEBAB2', transform: layer.transform }}
             />
           ))}
-          <div aria-live="polite" style={{ position: 'relative', minHeight: 440, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div aria-live="polite" style={{ position: 'relative', minHeight: 340, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <Sheets picked={picked} choice={choice} onSettle={settle} />
           </div>
         </div>
