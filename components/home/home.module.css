@@ -1,0 +1,181 @@
+/*
+  Styles for the public home page only. The design was built without Tailwind's
+  reset, so the wrapper puts back the browser defaults it relied on.
+*/
+.root {
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+
+.root *,
+.root *::before,
+.root *::after {
+  box-sizing: content-box;
+}
+
+.root :is(h1, h2, h3) {
+  font-family: inherit;
+  letter-spacing: normal;
+}
+
+.root a {
+  color: #300338;
+  text-decoration: underline;
+}
+.root a:hover {
+  color: #8a2ba0;
+}
+.root a.primary,
+.root a.primary:hover {
+  color: #fff;
+}
+.root a.primary:hover {
+  background: #7a2390 !important;
+}
+.root a.press:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 #5a176a !important;
+}
+.root a.invert,
+.root a.invert:hover {
+  color: #300338;
+}
+
+.root a:focus-visible,
+.root button:focus-visible {
+  outline: 3px solid #8a2ba0;
+  outline-offset: 3px;
+}
+
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: #300338;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.linkButton:hover {
+  color: #8a2ba0;
+}
+
+.cookie {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.slab {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.back {
+  pointer-events: none;
+}
+
+.use:hover {
+  background: #6f1f83 !important;
+  color: #fff !important;
+}
+
+.answer {
+  position: relative;
+  transform: translateZ(2px);
+}
+.answer:hover {
+  background: #eef2ef !important;
+}
+.answer[aria-pressed='true'] {
+  background: #fff !important;
+  transform: translateZ(26px);
+  border-color: transparent !important;
+  box-shadow: 0 1px 0 #b9c4bd, 0 22px 26px -14px rgba(48, 3, 56, 0.42);
+}
+
+.scene {
+  perspective: 1700px;
+  perspective-origin: 50% 30%;
+}
+.left {
+  transform: rotateX(calc(7deg + var(--tx, 0deg))) rotateY(calc(13deg + var(--ty, 0deg)));
+  transform-style: preserve-3d;
+}
+.right {
+  transform: rotateX(calc(7deg + var(--tx, 0deg))) rotateY(calc(-13deg + var(--ty, 0deg)));
+  transform-style: preserve-3d;
+}
+
+.steps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@keyframes traceA {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes traceB {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.traceA {
+  animation: traceA 0.5s ease-out;
+}
+.traceB {
+  animation: traceB 0.5s ease-out;
+}
+
+@media (max-width: 1023px) {
+  .left,
+  .right,
+  .answer,
+  .answer[aria-pressed='true'] {
+    transform: none !important;
+  }
+  .back,
+  .cord {
+    display: none;
+  }
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::before,
+  .root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

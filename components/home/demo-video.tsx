@@ -1,11 +1,17 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Play } from 'lucide-react'
 
-export function DemoVideo({ describedBy }: { describedBy: string }) {
+export function DemoVideo({ describedBy, autoPlay = false }: { describedBy: string; autoPlay?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [started, setStarted] = useState(false)
+
+  useEffect(() => {
+    if (!autoPlay) return
+    // Muted, and opened by a click, so the browser allows it. If it does not, the Play button stays.
+    videoRef.current?.play().catch(() => {})
+  }, [autoPlay])
 
   function play() {
     const video = videoRef.current
