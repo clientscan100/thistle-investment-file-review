@@ -116,7 +116,7 @@ export function HomePage() {
               padding: `12px ${GUTTER} 0`,
               display: 'flex',
               flexWrap: 'wrap',
-              alignItems: 'flex-end',
+              alignItems: 'flex-start',
               justifyContent: 'space-between',
               gap: '16px 48px',
             }}
@@ -125,6 +125,7 @@ export function HomePage() {
               style={{
                 flex: '1 1 440px',
                 margin: 0,
+                paddingTop: 2,
                 fontSize: 'clamp(28px, 3.2vw, 40px)',
                 lineHeight: 1.05,
                 fontWeight: 750,
